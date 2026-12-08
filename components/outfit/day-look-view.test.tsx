@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+vi.mock("@/app/actions/garments", () => ({
+  setGarmentSuggestionFlag: vi.fn(),
+}));
+
 vi.mock("@/app/actions/today", () => ({
   markDayWorn: vi.fn(),
   planMyWeek: vi.fn(),

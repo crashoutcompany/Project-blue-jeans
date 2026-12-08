@@ -25,15 +25,24 @@ export function ClothingCard({
       ? formatWearCount(garment.wearCount)
       : null;
 
+  const flagLabels = [
+    garment.markedForRetirement ? "To retire" : null,
+    garment.neverSuggest ? "Not suggested" : null,
+  ].filter((label) => label !== null);
+  const accessibleName = [
+    `View details for ${garment.name}`,
+    wearLabel?.toLowerCase(),
+    garment.markedForRetirement ? "marked for retirement" : null,
+    garment.neverSuggest ? "never suggested" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
   return (
     <button
       type="button"
       onClick={() => onSelect(garment)}
-      aria-label={
-        wearLabel
-          ? `View details for ${garment.name}, ${wearLabel.toLowerCase()}`
-          : `View details for ${garment.name}`
-      }
+      aria-label={accessibleName}
       aria-current={selected ? "true" : undefined}
       className={cn(
         "garment-tile group relative aspect-[0.78] min-w-0 cursor-zoom-in overflow-hidden rounded-none bg-transparent outline-none transition-[outline-color] duration-160 ease-[ease] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-foreground",
@@ -66,6 +75,22 @@ export function ClothingCard({
           </span>
         </div>
       )}
+      {flagLabels.length > 0 ? (
+        <span
+          aria-hidden
+          className="absolute left-1.5 top-1.5 flex flex-col items-start gap-1"
+        >
+          {flagLabels.map((label) => (
+            <span
+              key={label}
+              data-testid="garment-flag"
+              className="bg-foreground px-1.5 py-0.5 text-[0.6rem] font-medium uppercase tracking-[0.08em] text-background"
+            >
+              {label}
+            </span>
+          ))}
+        </span>
+      ) : null}
       {wearLabel ? (
         <span
           data-testid="garment-wear-count"

@@ -9,6 +9,7 @@ import type {
   ClothingCardData,
   DeleteGarmentResult,
   GarmentCategoryDb,
+  GarmentSuggestionFlag,
   UpdateGarmentFieldsResult,
 } from "@/lib/garments/types";
 import {
@@ -48,6 +49,13 @@ export type GarmentDeleteResult = DeleteGarmentResult;
 export type GarmentRetireResult =
   | { ok: true }
   | { ok: false; message: string };
+export type GarmentSuggestionFlagResult = GarmentRetireResult;
+
+type SetSuggestionFlag = (
+  id: string,
+  flag: GarmentSuggestionFlag,
+  on: boolean,
+) => Promise<GarmentSuggestionFlagResult>;
 
 export function GarmentDetailSheet({
   garment,
@@ -56,6 +64,7 @@ export function GarmentDetailSheet({
   onSave,
   onDelete,
   onSetRetired,
+  onSetSuggestionFlag,
 }: {
   garment: ClothingCardData | null;
   onOpenChange: (open: boolean) => void;
@@ -64,6 +73,8 @@ export function GarmentDetailSheet({
   onDelete: (id: string) => Promise<GarmentDeleteResult>;
   /** Retire (hide) or unhide the piece; omitted = no control. */
   onSetRetired?: (id: string, retired: boolean) => Promise<GarmentRetireResult>;
+  /** Set or undo the suggestion flags; omitted = no controls. */
+  onSetSuggestionFlag?: SetSuggestionFlag;
 }) {
   return (
     <Sheet open={garment !== null} onOpenChange={onOpenChange}>
@@ -79,6 +90,7 @@ export function GarmentDetailSheet({
             onSave={onSave}
             onDelete={onDelete}
             onSetRetired={onSetRetired}
+            onSetSuggestionFlag={onSetSuggestionFlag}
           />
         ) : null}
       </SheetContent>
@@ -92,12 +104,14 @@ function GarmentDetailEditor({
   onSave,
   onDelete,
   onSetRetired,
+  onSetSuggestionFlag,
 }: {
   garment: ClothingCardData;
   onToggleFavorite: (id: string) => Promise<boolean>;
   onSave: (input: GarmentEditSaveInput) => Promise<GarmentEditSaveResult>;
   onDelete: (id: string) => Promise<GarmentDeleteResult>;
   onSetRetired?: (id: string, retired: boolean) => Promise<GarmentRetireResult>;
+  onSetSuggestionFlag?: SetSuggestionFlag;
 }) {
   const formId = useId();
   const initialCategory = isGarmentCategoryDb(garment.category)
@@ -120,6 +134,9 @@ function GarmentDetailEditor({
   const [isPending, startTransition] = useTransition();
   const [retirePending, startRetireTransition] = useTransition();
   const retired = Boolean(garment.retired);
+  const [flagPending, startFlagTransition] = useTransition();
+  const neverSuggest = Boolean(garment.neverSuggest);
+  const markedForRetirement = Boolean(garment.markedForRetirement);
 
   const previewColor =
     (color.startsWith("#") ? color : null) ??
@@ -207,7 +224,16 @@ function GarmentDetailEditor({
     });
   }
 
-  const busy = isPending || retirePending;
+  function handleSetSuggestionFlag(flag: GarmentSuggestionFlag, on: boolean) {
+    if (!canEdit || !onSetSuggestionFlag) return;
+    setError(null);
+    startFlagTransition(async () => {
+      const result = await onSetSuggestionFlag(garment.id, flag, on);
+      if (!result.ok) setError(result.message);
+    });
+  }
+
+  const busy = isPending || retirePending || flagPending;
 
   return (
     <>
@@ -481,6 +507,42 @@ function GarmentDetailEditor({
               : "Save changes"}
           </Button>
         </form>
+
+        {canEdit && onSetSuggestionFlag ? (
+          <div className="mt-6 flex flex-col gap-2 border-t border-foreground/8 pt-5">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-none"
+              disabled={busy}
+              onClick={() =>
+                handleSetSuggestionFlag("neverSuggest", !neverSuggest)
+              }
+            >
+              {neverSuggest ? "Allow suggestions again" : "Never suggest this"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-none"
+              disabled={busy}
+              onClick={() =>
+                handleSetSuggestionFlag(
+                  "markedForRetirement",
+                  !markedForRetirement,
+                )
+              }
+            >
+              {markedForRetirement
+                ? "Remove retirement mark"
+                : "Mark for retirement"}
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Either one keeps this piece out of Try something new. Marking for
+              retirement flags it here but does not hide it.
+            </p>
+          </div>
+        ) : null}
 
         {canEdit && onSetRetired ? (
           <div className="mt-6 flex flex-col gap-2 border-t border-foreground/8 pt-5">

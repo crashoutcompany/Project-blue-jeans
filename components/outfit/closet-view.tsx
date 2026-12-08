@@ -13,6 +13,7 @@ import { CalendarDays, Search, X } from "lucide-react";
 
 import {
   setGarmentRetired,
+  setGarmentSuggestionFlag,
   toggleGarmentFavorite,
 } from "@/app/actions/garments";
 import type {
@@ -20,6 +21,7 @@ import type {
   GarmentEditSaveInput,
   GarmentEditSaveResult,
   GarmentRetireResult,
+  GarmentSuggestionFlagResult,
 } from "@/components/outfit/garment-detail-sheet";
 import {
   ClosetImageUpload,
@@ -33,7 +35,10 @@ import {
 import { mapWithConcurrency } from "@/lib/async/map-with-concurrency";
 import { useUploadThing } from "@/lib/uploadthing";
 import { mediaAssetDisplayPath } from "@/lib/media/display";
-import type { ClothingCardData } from "@/lib/garments/types";
+import type {
+  ClothingCardData,
+  GarmentSuggestionFlag,
+} from "@/lib/garments/types";
 import {
   deleteGarmentResultSchema,
   updateGarmentFieldsResultSchema,
@@ -76,6 +81,8 @@ function optimisticGarmentFromDraft(
     notes: draft.notes?.trim() || null,
     wearCount: 0,
     retired: false,
+    neverSuggest: false,
+    markedForRetirement: false,
   };
 }
 
@@ -110,7 +117,8 @@ export function ClosetView({
     () =>
       `${initialGarments.length}\0${[
         ...initialGarments.map(
-          (g) => `${g.id}:${g.wearCount ?? ""}:${g.retired ? 1 : 0}`,
+          (g) =>
+            `${g.id}:${g.wearCount ?? ""}:${g.retired ? 1 : 0}:${g.neverSuggest ? 1 : 0}:${g.markedForRetirement ? 1 : 0}`,
         ),
       ]
         .sort()
@@ -507,6 +515,27 @@ export function ClosetView({
     }
   }
 
+  async function handleSetSuggestionFlag(
+    id: string,
+    flag: GarmentSuggestionFlag,
+    on: boolean,
+  ): Promise<GarmentSuggestionFlagResult> {
+    if (id.startsWith("pending:")) {
+      return { ok: false, message: "Finish uploading first." };
+    }
+    try {
+      const result = await setGarmentSuggestionFlag(id, flag, on);
+      if (!result.ok) return result;
+      setServerGarments((prev) =>
+        prev.map((g) => (g.id === id ? { ...g, [flag]: on } : g)),
+      );
+      return result;
+    } catch (error) {
+      console.error("[closet] suggestion flag", error);
+      return { ok: false, message: "Could not save that. Try again in a moment." };
+    }
+  }
+
   async function handleQuickUnhide(id: string) {
     if (unhidingId) return;
     setUnhideError(null);
@@ -885,6 +914,7 @@ export function ClosetView({
         onSave={handleSaveGarment}
         onDelete={handleDeleteGarment}
         onSetRetired={handleSetRetired}
+        onSetSuggestionFlag={handleSetSuggestionFlag}
       />
 
       <OutfitDetailSheet

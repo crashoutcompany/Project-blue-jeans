@@ -6,6 +6,7 @@ import { z } from "zod";
 import { assertAdmittedForServerAction } from "@/lib/auth/admitted";
 import { closetGarmentsTag } from "@/lib/garments/closet-garments-cache-tag";
 import { requireSql } from "@/lib/db";
+import type { GarmentSuggestionFlag } from "@/lib/garments/types";
 import { safeClientMessage } from "@/lib/server/safe-client-error";
 
 function revalidateClosetGarmentsCache(userId: string) {
@@ -114,6 +115,80 @@ export async function setGarmentRetired(
         retired
           ? "Could not retire that piece. Try again in a moment."
           : "Could not unhide that piece. Try again in a moment.",
+      ),
+    };
+  }
+}
+
+export type SetGarmentSuggestionFlagResult =
+  | { ok: true }
+  | { ok: false; message: string };
+
+const suggestionFlagSchema = z.enum([
+  "neverSuggest",
+  "markedForRetirement",
+]) satisfies z.ZodType<GarmentSuggestionFlag>;
+
+/**
+ * Set or undo "Never suggest this" / "Mark for retirement". Neither hides or
+ * deletes the piece; both only keep it out of Try something new.
+ */
+export async function setGarmentSuggestionFlag(
+  id: string,
+  flag: GarmentSuggestionFlag,
+  on: boolean,
+): Promise<SetGarmentSuggestionFlagResult> {
+  const gate = await assertAdmittedForServerAction();
+  if (!gate.ok) return { ok: false, message: gate.message };
+  const idParse = z.string().uuid().safeParse(id);
+  if (!idParse.success) {
+    return { ok: false, message: "Invalid garment id." };
+  }
+  const flagParse = suggestionFlagSchema.safeParse(flag);
+  if (!flagParse.success || typeof on !== "boolean") {
+    return { ok: false, message: "Invalid request." };
+  }
+  try {
+    const sql = requireSql();
+    // Column names cannot be query parameters, hence one statement per flag.
+    const rows =
+      flagParse.data === "neverSuggest"
+        ? await sql`
+            UPDATE garments
+            SET
+              never_suggest_at = CASE
+                WHEN ${on} THEN coalesce(never_suggest_at, now())
+                ELSE NULL
+              END,
+              updated_at = now()
+            WHERE id = ${idParse.data}::uuid
+              AND user_id = ${gate.userId}
+            RETURNING id
+          `
+        : await sql`
+            UPDATE garments
+            SET
+              retire_marked_at = CASE
+                WHEN ${on} THEN coalesce(retire_marked_at, now())
+                ELSE NULL
+              END,
+              updated_at = now()
+            WHERE id = ${idParse.data}::uuid
+              AND user_id = ${gate.userId}
+            RETURNING id
+          `;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { ok: false, message: "That piece was not found." };
+    }
+    revalidateClosetGarmentsCache(gate.userId);
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      message: safeClientMessage(
+        "setGarmentSuggestionFlag",
+        e,
+        "Could not save that. Try again in a moment.",
       ),
     };
   }

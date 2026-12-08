@@ -15,11 +15,13 @@ import {
 import type { ClothingCardData } from "@/lib/garments/types";
 import { shouldBypassImageOptimizer } from "@/lib/media/display";
 import type { TodayPageData } from "@/lib/outfits/today-data";
+import type { TryNewCombo } from "@/lib/outfits/try-something-new";
 import { formatProductDateLong } from "@/lib/time/product-timezone";
 import { cn } from "@/lib/utils";
 import { GeneratorSheet } from "@/components/outfit/generator-sheet";
 import { LastWeekReview } from "@/components/outfit/last-week-review";
 import { TodaySummaryCard } from "@/components/outfit/today-summary-card";
+import { TrySomethingNew } from "@/components/outfit/try-something-new";
 import { ProviderSetupBanner } from "@/components/settings/provider-setup-banner";
 import { Button, buttonVariants } from "@/components/ui/button";
 
@@ -78,11 +80,14 @@ function initialSelectedDay(
 export function DayLookView({
   data,
   closetGarments,
+  tryNewCombos = null,
   missingGemini = false,
   missingUploadThing = false,
 }: {
   data: TodayPageData;
   closetGarments: ClothingCardData[];
+  /** `null` leaves the section out; `[]` shows its empty state. */
+  tryNewCombos?: TryNewCombo[] | null;
   missingGemini?: boolean;
   missingUploadThing?: boolean;
 }) {
@@ -540,6 +545,8 @@ export function DayLookView({
           })}
         </ul>
       </section>
+
+      {tryNewCombos ? <TrySomethingNew combos={tryNewCombos} /> : null}
 
       <GeneratorSheet
         open={changeLookOpen}

@@ -18,6 +18,9 @@ export type GarmentRow = {
   description: string | null;
   /** Set when the piece is retired (hidden); absent on queries that skip it. */
   retired_at?: string | Date | null;
+  /** Suggestion flags; set = on. Absent on queries that skip them. */
+  never_suggest_at?: string | Date | null;
+  retire_marked_at?: string | Date | null;
 };
 
 export function garmentRowToCardData(row: GarmentRow): ClothingCardData {
@@ -41,5 +44,7 @@ export function garmentRowToCardData(row: GarmentRow): ClothingCardData {
     description: row.description?.trim() || null,
     notes: row.notes?.trim() || null,
     retired: row.retired_at != null,
+    neverSuggest: row.never_suggest_at != null,
+    markedForRetirement: row.retire_marked_at != null,
   };
 }

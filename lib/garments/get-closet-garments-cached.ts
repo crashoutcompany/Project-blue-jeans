@@ -36,7 +36,12 @@ export async function getAllGarmentRowsCached(
         name,
         notes,
         description,
-        retired_at
+        retired_at,
+        -- Read through jsonb so a database that has not had
+        -- 2026-12-08-garment-suggestion-flags.sql yet still loads the closet
+        -- (both flags read as off) instead of failing on a missing column.
+        to_jsonb(garments) ->> 'never_suggest_at' AS never_suggest_at,
+        to_jsonb(garments) ->> 'retire_marked_at' AS retire_marked_at
       FROM garments
       WHERE user_id = ${userId}
       ORDER BY created_at DESC

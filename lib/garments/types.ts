@@ -55,10 +55,17 @@ export const clothingCardDataSchema = z.object({
   wearCount: z.number().int().nonnegative().optional(),
   /** Retired (hidden) from the active Closet; not deleted. */
   retired: z.boolean().optional(),
+  /** "Never suggest this": left out of Try something new. */
+  neverSuggest: z.boolean().optional(),
+  /** "Mark for retirement": flagged in the Closet, left out of Try something new. */
+  markedForRetirement: z.boolean().optional(),
 });
 
 /** Shared shape for `ClothingCard` (closet DB rows). */
 export type ClothingCardData = z.infer<typeof clothingCardDataSchema>;
+
+/** The two "keep this out of suggestions" flags a Wearer can set on a piece. */
+export type GarmentSuggestionFlag = "neverSuggest" | "markedForRetirement";
 
 export const updateGarmentFieldsResultSchema = z.discriminatedUnion("ok", [
   z.object({
