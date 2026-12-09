@@ -12,6 +12,7 @@ import { getMembershipPolicyForUser } from "@/lib/auth/admitted";
 import { getGoogleAiStudioSettings } from "@/lib/credentials/google-ai-studio";
 import { getUploadThingSettings } from "@/lib/credentials/uploadthing";
 import { getActiveClosetGarmentsCached } from "@/lib/garments/get-closet-garments-cached";
+import { loadTrySomethingNew } from "@/lib/outfits/load-try-something-new";
 import { loadTodayPageData } from "@/lib/outfits/today-data";
 
 export const metadata: Metadata = {
@@ -38,13 +39,19 @@ async function HomeContent() {
       redirect("/auth/accept-invite");
     }
     const userId = membership.userId;
-    const [todayData, closetGarments, googleAiStudio, uploadthing] =
-      await Promise.all([
-        loadTodayPageData(userId),
-        getActiveClosetGarmentsCached(userId),
-        getGoogleAiStudioSettings(userId, membership),
-        getUploadThingSettings(userId, membership),
-      ]);
+    const [
+      todayData,
+      closetGarments,
+      tryNewCombos,
+      googleAiStudio,
+      uploadthing,
+    ] = await Promise.all([
+      loadTodayPageData(userId),
+      getActiveClosetGarmentsCached(userId),
+      loadTrySomethingNew(userId),
+      getGoogleAiStudioSettings(userId, membership),
+      getUploadThingSettings(userId, membership),
+    ]);
     return (
       <AuthenticatedShellSuspense>
         <div data-testid="today-shell-marker">
@@ -52,6 +59,7 @@ async function HomeContent() {
             <DayLookView
               data={todayData}
               closetGarments={closetGarments}
+              tryNewCombos={tryNewCombos}
               missingGemini={!googleAiStudio.connected}
               missingUploadThing={!uploadthing.connected}
             />

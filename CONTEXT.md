@@ -32,6 +32,18 @@ _Avoid_: Auto-retire or retire nudges; treating retired pieces as deleted; feedi
 How many days a **Garment** was in an **Outfit** marked **Wore this**. Shown on Closet pieces. Committed-but-unconfirmed days don't count.
 _Avoid_: Counting commits; a stored counter that can drift from `outfit_wears`
 
+**Try something new**:
+A section on **Today** with 3–5 combinations, each built around one of the lowest **Wear count** pieces and completed with the **Fit** / **Outfit** stack rules. Computed, not AI; ignores weather; never offers a set already marked **Wore this**. Not a **Fit** and nothing is saved. Fewer than three possible → empty state.
+_Avoid_: Calling these Fits; planning them onto days; weather filtering here
+
+**Never suggest this**:
+A piece action that leaves a **Garment** out of **Try something new**. It stays in the **Digital Closet** and in **Weekly Fits** / Generator planning. Undone from the piece in the Closet.
+_Avoid_: Treating it as **Retire** or delete
+
+**Mark for retirement**:
+A piece action that flags a **Garment** in the Closet and leaves it out of **Try something new**. The Wearer sets it; it does not **Retire** (hide) the piece. Undone from the piece in the Closet.
+_Avoid_: Auto-marking; hiding marked pieces
+
 **Fit**:
 An AI-suggested combination for a day that is not yet committed.
 _Avoid_: Draft Look, calling a Fit an Outfit
@@ -115,6 +127,7 @@ _Avoid_: Fourth primary nav item; burying Wearer photo only inside Closet; retir
 - **Today** with a **Fit** or **Outfit**: **hero look** first — one dominant image, optional name, primary CTA under it (not flatlay-first, not week-strip-first)
 - **Today** CTAs: **Fit** → **Wear this** (primary) + **Change look**; **Outfit** → **Change look** (primary path to replace) + quiet **Unwear**
 - Under the **Today** hero: **garments used** first (compact strip), then a thin **week peek** of other days (secondary; **Calendar** remains the week/month map)
+- **Try something new** sits on **Today** below the **week peek**; its piece menu has **Never suggest this** and **Mark for retirement**, both undone from the piece's Closet details
 - **Week peek** days with a Fit/Outfit are tappable: swap the home hero in place (no Calendar hop); empty days stay inert
 - Above the home hero: full product-timezone date (e.g. Monday, August 10) and, for **today**, a quiet weather line (`city · 54° rain`). Home city lives in **Settings** (empty → New York, NY). Chat may name a different place for that send only.
 - A **Today** card sits at the top of home, above the hero (it does not replace it): today's look, today's weather, and the **Outfit** from the last similar day. Similar means weather (same daily-high band and rain/snow call), not the same weekday, and only **Wore this** days in the last 60 count. The card has **Wore this**; on a **Fit** it commits the Fit first.

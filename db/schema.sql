@@ -301,6 +301,10 @@ CREATE TABLE IF NOT EXISTS garments (
   -- Set when the Wearer retires (hides) the piece; NULL = active Closet.
   -- Retiring is not deleting: the row, photo, and past Outfits stay.
   retired_at timestamptz,
+  -- Wearer flags that keep a piece out of Try something new; NULL = off.
+  -- "Never suggest this" and "Mark for retirement" (not the same as retired_at).
+  never_suggest_at timestamptz,
+  retire_marked_at timestamptz,
   -- Better Auth "user".id of the owning Wearer.
   user_id text NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(),

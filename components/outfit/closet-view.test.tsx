@@ -4,10 +4,13 @@ import userEvent from "@testing-library/user-event";
 
 const toggleGarmentFavorite = vi.fn();
 const setGarmentRetired = vi.fn();
+const setGarmentSuggestionFlag = vi.fn();
 
 vi.mock("@/app/actions/garments", () => ({
   toggleGarmentFavorite: (...args: unknown[]) => toggleGarmentFavorite(...args),
   setGarmentRetired: (...args: unknown[]) => setGarmentRetired(...args),
+  setGarmentSuggestionFlag: (...args: unknown[]) =>
+    setGarmentSuggestionFlag(...args),
 }));
 
 vi.mock("@/app/actions/outfits", () => ({
@@ -275,4 +278,34 @@ describe("ClosetView", () => {
     );
     expect(screen.getByText("1 piece")).toBeInTheDocument();
   });
+
+  it.each([
+    ["Never suggest this", "Allow suggestions again", "neverSuggest", "Not suggested"],
+    ["Mark for retirement", "Remove retirement mark", "markedForRetirement", "To retire"],
+  ])(
+    "sets %s from piece details and undoes it",
+    async (setLabel, undoLabel, flag, badge) => {
+      const user = userEvent.setup();
+      setGarmentSuggestionFlag.mockResolvedValue({ ok: true });
+      const gid = "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a13";
+      render(
+        <ClosetView
+          initialGarments={[{ id: gid, name: "Parka", category: "outerwear" }]}
+        />,
+      );
+
+      await user.click(
+        screen.getByRole("button", { name: /view details for parka/i }),
+      );
+      await user.click(screen.getByRole("button", { name: setLabel }));
+
+      expect(setGarmentSuggestionFlag).toHaveBeenLastCalledWith(gid, flag, true);
+      expect(screen.getByTestId("garment-flag")).toHaveTextContent(badge);
+
+      await user.click(screen.getByRole("button", { name: undoLabel }));
+
+      expect(setGarmentSuggestionFlag).toHaveBeenLastCalledWith(gid, flag, false);
+      expect(screen.queryByTestId("garment-flag")).not.toBeInTheDocument();
+    },
+  );
 });

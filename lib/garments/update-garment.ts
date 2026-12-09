@@ -173,7 +173,9 @@ export async function updateGarmentFields(
         name,
         notes,
         description,
-        retired_at
+        retired_at,
+        to_jsonb(garments) ->> 'never_suggest_at' AS never_suggest_at,
+        to_jsonb(garments) ->> 'retire_marked_at' AS retire_marked_at
     `) as GarmentRow[];
 
     const next = updated[0];

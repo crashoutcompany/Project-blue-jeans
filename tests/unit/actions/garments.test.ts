@@ -20,6 +20,7 @@ import { requireSql } from "@/lib/db";
 import { closetGarmentsTag } from "@/lib/garments/closet-garments-cache-tag";
 import {
   setGarmentRetired,
+  setGarmentSuggestionFlag,
   toggleGarmentFavorite,
 } from "@/app/actions/garments";
 
@@ -181,6 +182,87 @@ describe("setGarmentRetired", () => {
     await expect(setGarmentRetired(GARMENT_ID, false)).resolves.toEqual({
       ok: false,
       message: "Could not unhide that piece. Try again in a moment.",
+    });
+  });
+});
+
+describe("setGarmentSuggestionFlag", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    gate.mockResolvedValue(admitted("u1"));
+  });
+
+  it("returns the admission error without querying", async () => {
+    gate.mockResolvedValue(notAdmitted);
+    const sql = sqlReturning([{ id: GARMENT_ID }]);
+
+    await expect(
+      setGarmentSuggestionFlag(GARMENT_ID, "neverSuggest", true),
+    ).resolves.toEqual({ ok: false, message: NOT_ADMITTED_MESSAGE });
+    expect(sql).not.toHaveBeenCalled();
+  });
+
+  it("rejects a bad id, flag, or value before querying", async () => {
+    const sql = sqlReturning([]);
+
+    await expect(
+      setGarmentSuggestionFlag("nope", "neverSuggest", true),
+    ).resolves.toEqual({ ok: false, message: "Invalid garment id." });
+    await expect(
+      setGarmentSuggestionFlag(GARMENT_ID, "retired" as never, true),
+    ).resolves.toEqual({ ok: false, message: "Invalid request." });
+    await expect(
+      setGarmentSuggestionFlag(GARMENT_ID, "neverSuggest", "yes" as never),
+    ).resolves.toEqual({ ok: false, message: "Invalid request." });
+    expect(sql).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["neverSuggest", "never_suggest_at", true],
+    ["neverSuggest", "never_suggest_at", false],
+    ["markedForRetirement", "retire_marked_at", true],
+    ["markedForRetirement", "retire_marked_at", false],
+  ] as const)(
+    "writes %s to %s (%s) for the Wearer's piece only",
+    async (flag, column, on) => {
+      const sql = sqlReturning([{ id: GARMENT_ID }]);
+
+      await expect(
+        setGarmentSuggestionFlag(GARMENT_ID, flag, on),
+      ).resolves.toEqual({ ok: true });
+      const [strings, ...values] = sql.mock.calls[0]!;
+      const text = (strings as string[]).join(" ");
+      expect(text).toContain(`${column} = CASE`);
+      // Flagging never hides or deletes the piece.
+      expect(text).not.toMatch(/retired_at|DELETE/);
+      expect(values).toEqual([on, GARMENT_ID, "u1"]);
+      expect(revalidateTagMock).toHaveBeenCalledWith(
+        closetGarmentsTag("u1"),
+        "max",
+      );
+    },
+  );
+
+  it("reports not found when no row was updated", async () => {
+    sqlReturning([]);
+
+    await expect(
+      setGarmentSuggestionFlag(GARMENT_ID, "neverSuggest", true),
+    ).resolves.toEqual({ ok: false, message: "That piece was not found." });
+    expect(revalidateTagMock).not.toHaveBeenCalled();
+  });
+
+  it("returns a safe message when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    requireSqlMock.mockReturnValue(
+      vi.fn().mockRejectedValue(new Error("column does not exist")) as never,
+    );
+
+    await expect(
+      setGarmentSuggestionFlag(GARMENT_ID, "markedForRetirement", true),
+    ).resolves.toEqual({
+      ok: false,
+      message: "Could not save that. Try again in a moment.",
     });
   });
 });
