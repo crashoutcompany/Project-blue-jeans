@@ -8,12 +8,13 @@ overrides:
   effect: ^3.22.1
   systeminformation: ^5.33.16
   undici@>=7.0.0 <7.30.1: ^7.30.1
-  vite: ^8.3.3
+  vite: ^8.3.7
   hono: ^4.13.16
   '@hono/node-server': ^2.1.6
   diff@^5.0.0: ^5.2.2
   cross-spawn@^7.0.0: ^7.1.2
   minimatch@^11.0.0: ^11.0.10
+  semver@^7.0.0: ^7.8.6
   tar@^7.0.0: ^7.5.24
 
 importers:
@@ -2320,7 +2321,7 @@ packages:
       '@rolldown/plugin-babel': ^0.1.7 || ^0.2.0 || ^0.3.0
       babel-plugin-react-compiler: ^1.0.0
       oxc-transform-react: '>=0.152.0 <0.157.0'
-      vite: ^8.3.3
+      vite: ^8.3.7
     peerDependenciesMeta:
       '@rolldown/plugin-babel':
         optional: true
@@ -2333,7 +2334,7 @@ packages:
     resolution: {integrity: sha512-b2OgTB4+3ImWIVafXKazJXwLKwQxUNnix6b3xUvUTMh7RyXlrtzoxfZr8aEz9zkHOMAS4K5lu3TvFWoiVeVTQg==}
     peerDependencies:
       msw: ^2.4.9 || ^3.0.0
-      vite: ^8.3.3
+      vite: ^8.3.7
     peerDependenciesMeta:
       msw:
         optional: true
@@ -4555,11 +4556,6 @@ packages:
     resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
 
-  semver@7.7.2:
-    resolution: {integrity: sha512-RF0Fw+rO5AMf9MAyaRXI4AV0Ulj5lMHqVxxdSgiVbixSCXoEmmX/jk0CuJw4+3SqroYO9VoUh+HcuJivvtJemA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
@@ -5060,7 +5056,7 @@ packages:
       '@vitest/ui': 5.1.1
       happy-dom: '*'
       jsdom: '*'
-      vite: ^8.3.3
+      vite: ^8.3.7
     peerDependenciesMeta:
       '@edge-runtime/vm':
         optional: true
@@ -8862,7 +8858,7 @@ snapshots:
       postgres-array: 3.0.4
       prettier: 3.9.8
       prompts: 2.4.2
-      semver: 7.7.2
+      semver: 7.8.6
       undici: 7.30.2
       which: 3.0.1
       ws: 8.23.0
@@ -9543,8 +9539,6 @@ snapshots:
   scheduler@0.28.0: {}
 
   semver@6.3.2: {}
-
-  semver@7.7.2: {}
 
   semver@7.8.6: {}
 
