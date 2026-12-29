@@ -31,6 +31,7 @@ async function fetchRatings(): Promise<ListResponse | null> {
       credentials: "same-origin",
       cache: "no-store",
     });
+    if (!res.ok) return null;
     return (await res.json()) as ListResponse;
   } catch {
     return null;
