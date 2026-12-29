@@ -20,6 +20,8 @@ export type CalendarSavedOutfit = {
   imageUrl: string | null;
   name: string | null;
   occasion: string;
+  /** Every piece, for the outfit's thumbs up / down. */
+  garmentIds?: string[];
   garmentThumbs: CalendarLookThumb[];
   /** Confirmed with "Wore this". */
   worn: boolean;
@@ -156,6 +158,7 @@ export async function loadCalendarMonthData(
       imageUrl: s.imageUrl,
       name: s.name,
       occasion: s.occasion,
+      garmentIds: s.garmentIds,
       garmentThumbs: thumbsForIds(s.garmentIds, thumbById),
       worn: s.worn,
     }));

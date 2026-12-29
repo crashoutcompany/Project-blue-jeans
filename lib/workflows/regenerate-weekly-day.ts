@@ -17,6 +17,7 @@ import {
 import { logServerError } from "@/lib/server/safe-client-error";
 import { getWearerLocation } from "@/lib/wearer/preferences";
 import { loadRepeatWindow } from "@/lib/workflows/repeat-window";
+import { loadOutfitRatingsForPlanning } from "@/lib/outfits/outfit-ratings";
 import { assertMutableWornOn } from "@/lib/time/mutable-calendar-day";
 import {
   addDaysIso,
@@ -176,11 +177,12 @@ async function regenerateClaimedDay(
     lockLookTops(ids, categoryById, lockedTopIds);
   }
 
-  const [storedLocation, repeat] = await Promise.all([
+  const [storedLocation, repeat, ratings] = await Promise.all([
     input.location?.trim()
       ? Promise.resolve(input.location)
       : getWearerLocation(input.userId),
     loadRepeatWindow(input.userId, productTodayIso(now)),
+    loadOutfitRatingsForPlanning(input.userId),
   ]);
   const style: WeeklyStyleInput = {
     apiKey: gemini.apiKey,
@@ -199,6 +201,7 @@ async function regenerateClaimedDay(
     lockedTopIds,
     alreadyPlanned,
     repeat,
+    ratings,
   );
 
   const failedDays = parseFailedPlanDays(plan.step1_raw);

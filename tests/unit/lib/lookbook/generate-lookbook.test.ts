@@ -30,6 +30,10 @@ vi.mock("@/lib/wearer/preferences", () => ({
   getWearerLocation: vi.fn(),
 }));
 
+vi.mock("@/lib/outfits/outfit-ratings", () => ({
+  loadOutfitRatingsForPlanning: vi.fn(async () => []),
+}));
+
 vi.mock("@/lib/outfits/day-looks-in-range", () => ({
   loadOutfitsInRange: vi.fn(),
 }));
@@ -56,6 +60,7 @@ import { loadOutfitsInRange } from "@/lib/outfits/day-looks-in-range";
 import { findExistingOutfitHeroUrls } from "@/lib/outfits/existing-outfit-heroes";
 import { garmentSetKey } from "@/lib/outfits/garment-set-key";
 import { generateLookbook } from "@/lib/lookbook/generate-lookbook";
+import { loadOutfitRatingsForPlanning } from "@/lib/outfits/outfit-ratings";
 
 const resolveGemini = vi.mocked(resolveGeminiApiKey);
 const loadCatalog = vi.mocked(loadGarmentCatalog);
@@ -66,6 +71,7 @@ const wearerPhoto = vi.mocked(getWearerPhoto);
 const wearerLocation = vi.mocked(getWearerLocation);
 const outfitsInRange = vi.mocked(loadOutfitsInRange);
 const existingHeroes = vi.mocked(findExistingOutfitHeroUrls);
+const ratingsMock = vi.mocked(loadOutfitRatingsForPlanning);
 
 const HERO_OK_PATH = "/api/media/0a8f3c1e-9b6d-4e2a-8c1f-3d5e7a9b1c2d";
 const HERO_NEW_PATH = "/api/media/1b9f4d2e-8c7e-4f3b-9d2a-4e6f8b0c2d3e";
@@ -119,6 +125,95 @@ describe("generateLookbook", () => {
     existingHeroes.mockResolvedValue(new Map());
     wearerLocation.mockResolvedValue(null);
     outfitsInRange.mockResolvedValue([]);
+    ratingsMock.mockReset();
+    ratingsMock.mockResolvedValue([]);
+  });
+
+  function rating(garmentIds: string[], value: "like" | "dislike") {
+    return {
+      key: garmentSetKey(garmentIds),
+      garmentIds,
+      rating: value,
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+  }
+
+  function planWith(...stacks: string[][]) {
+    return {
+      looks: stacks.map((garmentIds, i) => ({
+        title: `Look ${i}`,
+        description: "d",
+        tags: [],
+        garmentIds,
+      })),
+      curatorNote: "note",
+    };
+  }
+
+  it("drops options that are exactly a disliked outfit", async () => {
+    resolveGemini.mockResolvedValue({ ok: true, apiKey: "gemini-key" });
+    loadCatalog.mockResolvedValue(closet);
+    ratingsMock.mockResolvedValue([rating([GID_C, GID_A, GID_B], "dislike")]);
+    step1.mockResolvedValue(planWith(lookStackA, lookStackB));
+
+    const res = await generateLookbook({
+      userId: "u1",
+      narrative: "x",
+      skipHeroImage: true,
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.looks.map((l) => l.garmentIds)).toEqual([lookStackB]);
+      expect(res.looks[0]!.featured).toBe(true);
+    }
+    expect(step1).toHaveBeenCalledTimes(1);
+    expect(step1.mock.calls[0]![0].ratingGuidance).toContain(
+      "- Jeans, Sneakers, Tee",
+    );
+  });
+
+  it("asks again when every option is disliked, and fails rather than show one", async () => {
+    resolveGemini.mockResolvedValue({ ok: true, apiKey: "gemini-key" });
+    loadCatalog.mockResolvedValue(closet);
+    ratingsMock.mockResolvedValue([rating(lookStackA, "dislike")]);
+    step1.mockResolvedValue(planWith(lookStackA));
+
+    const res = await generateLookbook({
+      userId: "u1",
+      narrative: "x",
+      skipHeroImage: true,
+    });
+
+    expect(step1).toHaveBeenCalledTimes(2);
+    expect(step1.mock.calls[1]![0].narrative).toMatch(/disliked/);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.message).toMatch(/disliked/);
+  });
+
+  it("leads with the option closest to liked outfits", async () => {
+    resolveGemini.mockResolvedValue({ ok: true, apiKey: "gemini-key" });
+    loadCatalog.mockResolvedValue(closet);
+    ratingsMock.mockResolvedValue([rating(lookStackB, "like")]);
+    step1.mockResolvedValue(planWith(lookStackA, lookStackB));
+
+    const res = await generateLookbook({
+      userId: "u1",
+      narrative: "x",
+      skipHeroImage: true,
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.looks.map((l) => l.garmentIds)).toEqual([
+        lookStackB,
+        lookStackA,
+      ]);
+      expect(res.looks[0]!.tags).toContain("Prime pick");
+    }
+    expect(step1.mock.calls[0]![0].ratingGuidance).toMatch(
+      /Liked by the Wearer[\s\S]*- Jeans, Sneakers, Oxford/,
+    );
   });
 
   it("returns error when Gemini credentials missing", async () => {

@@ -35,6 +35,8 @@ export function step1UserPrompt(params: {
   mustWearNames?: string[];
   /** That day's forecast and weather rules; replaces the getWeather call. */
   dayWeather?: string;
+  /** Liked / disliked outfits, from `ratingPromptBlock`. */
+  ratingGuidance?: string;
 }): string {
   const {
     lookCount,
@@ -50,6 +52,7 @@ export function step1UserPrompt(params: {
     mustWearIds,
     mustWearNames,
     dayWeather,
+    ratingGuidance,
   } = params;
 
   let weeklyHint: string;
@@ -89,7 +92,7 @@ export function step1UserPrompt(params: {
 
   return `${weeklyHint}
 
-${planned}${wornRecently}Constraints:
+${planned}${wornRecently}${ratingGuidance ?? ""}Constraints:
 - Climate vibe (styling mood only): ${climate}
 - Occasion / setting: ${context}
 ${

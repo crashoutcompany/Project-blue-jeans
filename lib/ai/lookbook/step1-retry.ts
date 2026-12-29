@@ -26,6 +26,7 @@ export type RunStep1PlanWithRetryParams = {
   mustWearIds?: string[];
   mustWearNames?: string[];
   dayWeather?: string;
+  ratingGuidance?: string;
 };
 
 const MAX_ATTEMPTS = 2;

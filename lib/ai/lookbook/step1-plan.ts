@@ -35,6 +35,7 @@ export type RunOutfitPlanStepParams = {
   mustWearIds?: string[];
   mustWearNames?: string[];
   dayWeather?: string;
+  ratingGuidance?: string;
 };
 
 /** Pull a JSON object out of a reply that may be wrapped in prose or a code fence. */
@@ -99,6 +100,7 @@ export async function runOutfitPlanStep(
         mustWearIds: params.mustWearIds,
         mustWearNames: params.mustWearNames,
         dayWeather: params.dayWeather,
+        ratingGuidance: params.ratingGuidance,
       }),
     });
     output = result.output;

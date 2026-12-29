@@ -3,6 +3,7 @@ import {
   loadGarmentWearCounts,
   withWearCounts,
 } from "@/lib/garments/wear-counts";
+import { loadOutfitRatingsForPlanning } from "@/lib/outfits/outfit-ratings";
 import { loadConfirmedWearsSince } from "@/lib/outfits/recent-wears";
 import {
   buildTryNewCombos,
@@ -20,15 +21,20 @@ export async function loadTrySomethingNew(
   userId: string,
 ): Promise<TryNewCombo[] | null> {
   try {
-    const [garments, wearCounts, wears] = await Promise.all([
+    const [garments, wearCounts, wears, ratings] = await Promise.all([
       getClosetGarmentsCached(userId),
       loadGarmentWearCounts(userId),
       loadConfirmedWearsSince(userId, ALL_TIME_ISO),
+      loadOutfitRatingsForPlanning(userId),
     ]);
-    return buildTryNewCombos(
-      withWearCounts(garments, wearCounts),
-      wears.map((w) => w.garmentIds),
-    );
+    // A set the Wearer disliked is never offered, like one already worn.
+    const dislikedSets = ratings
+      .filter((r) => r.rating === "dislike")
+      .map((r) => r.garmentIds);
+    return buildTryNewCombos(withWearCounts(garments, wearCounts), [
+      ...wears.map((w) => w.garmentIds),
+      ...dislikedSets,
+    ]);
   } catch (e) {
     console.error("[today] try something new failed", e);
     return null;

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { GoogleAiStudioCard } from "@/components/settings/google-ai-studio-card";
 import { InvitesCard } from "@/components/settings/invites-card";
+import { OutfitRatingsCard } from "@/components/settings/outfit-ratings-card";
 import { LocationCard } from "@/components/settings/location-card";
 import { RepeatWindowCard } from "@/components/settings/repeat-window-card";
 import { UploadThingCard } from "@/components/settings/uploadthing-card";
@@ -17,6 +18,7 @@ import { AUTH_SIGN_IN_PATH } from "@/lib/auth/config";
 import { getWearerUserId } from "@/lib/auth/wearer";
 import { getGoogleAiStudioSettings } from "@/lib/credentials/google-ai-studio";
 import { getUploadThingSettings } from "@/lib/credentials/uploadthing";
+import { loadOutfitRatingsForSettings } from "@/lib/outfits/outfit-ratings";
 import {
   getRepeatWindowDays,
   getWearerLocation,
@@ -79,8 +81,14 @@ async function SettingsContent() {
   const membership = data?.user
     ? await getMembershipPolicyForUser(data.user)
     : null;
-  const [photo, googleAiStudio, uploadthing, location, repeatWindowDays] =
-    await Promise.all([
+  const [
+    photo,
+    googleAiStudio,
+    uploadthing,
+    location,
+    repeatWindowDays,
+    outfitRatings,
+  ] = await Promise.all([
       photoPromise,
       membership
         ? getGoogleAiStudioSettings(userId, membership)
@@ -90,6 +98,7 @@ async function SettingsContent() {
         : Promise.resolve(null),
       getWearerLocation(userId),
       getRepeatWindowDays(userId),
+      loadOutfitRatingsForSettings(userId),
     ]);
 
   return (
@@ -133,6 +142,13 @@ async function SettingsContent() {
           Outfit repeats
         </h2>
         <RepeatWindowCard initialDays={repeatWindowDays} />
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <h2 className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          Outfit ratings
+        </h2>
+        <OutfitRatingsCard initial={outfitRatings} />
       </div>
 
       <WearerPhotoSection imageUrl={photo?.imageUrl ?? null} />

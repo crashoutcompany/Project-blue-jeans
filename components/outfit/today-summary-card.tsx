@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { markDayWorn, wearThisFit } from "@/app/actions/today";
+import { OutfitRatingButtons } from "@/components/outfit/outfit-rating-buttons";
 import { WoreThisButton } from "@/components/outfit/wore-this-button";
 import { Button } from "@/components/ui/button";
 import { shouldBypassImageOptimizer } from "@/lib/media/display";
@@ -136,13 +137,27 @@ function TodayLookTile({
           <p className={EYEBROW}>Today&apos;s outfit</p>
           <p className="truncate text-sm text-foreground">{lookLabel(look)}</p>
         </div>
-        <TodayWoreThis todayIso={todayIso} look={look} onError={onError} />
+        <div className="flex flex-wrap items-center gap-2">
+          <TodayWoreThis todayIso={todayIso} look={look} onError={onError} />
+          {look ? (
+            <OutfitRatingButtons
+              garmentIds={look.garments.map((g) => g.id)}
+              onError={onError}
+            />
+          ) : null}
+        </div>
       </div>
     </div>
   );
 }
 
-function SimilarDayTile({ day }: { day: TodaySimilarDay | null }) {
+function SimilarDayTile({
+  day,
+  onError,
+}: {
+  day: TodaySimilarDay | null;
+  onError: ErrorSink;
+}) {
   return (
     <div className="flex min-w-0 gap-3" data-testid="today-summary-similar">
       {day ? <Thumb src={lookThumb(day)} alt={day.title ?? "Outfit"} /> : null}
@@ -156,6 +171,11 @@ function SimilarDayTile({ day }: { day: TodaySimilarDay | null }) {
             <p className="text-xs text-muted-foreground">
               {formatProductWornOn(day.wornOn)} · {day.weather}
             </p>
+            <OutfitRatingButtons
+              garmentIds={day.garments.map((g) => g.id)}
+              className="mt-2"
+              onError={onError}
+            />
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
@@ -210,7 +230,7 @@ export function TodaySummaryCard({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <TodayLookTile todayIso={todayIso} look={look} onError={setError} />
-        <SimilarDayTile day={lastSimilarDay} />
+        <SimilarDayTile day={lastSimilarDay} onError={setError} />
       </div>
     </section>
   );

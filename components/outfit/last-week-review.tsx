@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 
+import { OutfitRatingButtons } from "@/components/outfit/outfit-rating-buttons";
 import { WoreThisButton } from "@/components/outfit/wore-this-button";
 import { shouldBypassImageOptimizer } from "@/lib/media/display";
 import type { TodayWornReviewItem } from "@/lib/outfits/today-data";
@@ -72,6 +73,10 @@ export function LastWeekReview({ items }: { items: TodayWornReviewItem[] }) {
                 wornOn={item.wornOn}
                 worn={item.worn}
                 className="w-full"
+                onError={setError}
+              />
+              <OutfitRatingButtons
+                garmentIds={item.garments.map((g) => g.id)}
                 onError={setError}
               />
             </li>

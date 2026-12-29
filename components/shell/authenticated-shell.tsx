@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { OutfitRatingsProvider } from "@/components/outfit/outfit-ratings-provider";
 import { AppSidebar } from "@/components/shell/sidebar";
 import { MainChrome } from "@/components/shell/main-chrome";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -36,7 +37,9 @@ export function AuthenticatedShell({
         <Suspense fallback={null}>
           <AdmittedAccessGate />
         </Suspense>
-        <MainChrome>{children}</MainChrome>
+        <OutfitRatingsProvider>
+          <MainChrome>{children}</MainChrome>
+        </OutfitRatingsProvider>
       </SidebarInset>
     </SidebarProvider>
   );

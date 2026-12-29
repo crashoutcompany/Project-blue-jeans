@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { GeneratorChatStack } from "@/components/outfit/generator-chat-stack";
+import { OutfitRatingsProvider } from "@/components/outfit/outfit-ratings-provider";
 import type { ClothingCardData } from "@/lib/garments/types";
 import type { OutfitLook } from "@/lib/outfits/types";
 
@@ -217,5 +218,45 @@ describe("GeneratorChatStack", () => {
 
     await user.click(screen.getByRole("button", { name: "Approve" }));
     expect(onApprove).toHaveBeenCalledWith("m1", looks[0]);
+  });
+  it("puts the thumbs on the front card only, never on hidden cards", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ ok: true, ratings: [] }),
+      })),
+    );
+    const user = userEvent.setup();
+    const { container } = render(
+      <OutfitRatingsProvider>
+        <GeneratorChatStack
+          messageId="m1"
+          looks={looks}
+          approvedLookId={null}
+          onApprove={vi.fn()}
+          onRemix={vi.fn()}
+          closetGarments={garments}
+        />
+      </OutfitRatingsProvider>,
+    );
+
+    const groups = () => container.querySelectorAll('[data-testid="outfit-rating"]');
+    expect(groups()).toHaveLength(1);
+    expect(
+      groups()[0]!.closest("[data-look-card]")?.getAttribute("data-look-card"),
+    ).toBe("look-a");
+    // Nothing focusable sits inside a card hidden from assistive tech.
+    for (const hidden of container.querySelectorAll('[aria-hidden="true"]')) {
+      expect(hidden.querySelector('[data-testid="outfit-rating"]')).toBeNull();
+    }
+
+    // Bringing the next look forward moves the thumbs with it.
+    await user.click(screen.getByRole("button", { name: /Show look 2/ }));
+    expect(groups()).toHaveLength(1);
+    expect(
+      groups()[0]!.closest("[data-look-card]")?.getAttribute("data-look-card"),
+    ).toBe("look-b");
+    vi.unstubAllGlobals();
   });
 });

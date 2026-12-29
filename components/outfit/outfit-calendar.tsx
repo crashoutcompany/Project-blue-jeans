@@ -12,6 +12,7 @@ import type {
   CalendarSavedOutfit,
   CalendarWeeklyLook,
 } from "@/lib/outfits/calendar-data";
+import { OutfitRatingButtons } from "@/components/outfit/outfit-rating-buttons";
 import { WoreThisButton } from "@/components/outfit/wore-this-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -140,6 +141,8 @@ type DayLook = {
   primary: CalendarSavedOutfit | undefined;
   heroUrl: string | null;
   thumbs: CalendarLookThumb[];
+  /** The shown look's pieces, for its thumbs up / down. */
+  garmentIds: string[];
   hasMedia: boolean;
   label: string | null;
   canApprove: boolean;
@@ -164,6 +167,7 @@ function dayLook(
     primary,
     heroUrl,
     thumbs,
+    garmentIds: primary?.garmentIds ?? weekly?.garmentIds ?? [],
     hasMedia: Boolean(heroUrl) || thumbs.length > 0,
     label: primary?.name?.trim() || primary?.occasion || weekly?.title || null,
     canApprove: Boolean(weekly) && outfits.length === 0,
@@ -311,6 +315,14 @@ function CellDesktopFooter({
           onError={onError}
         />
       ) : null}
+      {/* Renders nothing for a look with no pieces. Every look has a label,
+          so the early return above never hides a rateable one. */}
+      <OutfitRatingButtons
+        garmentIds={look.garmentIds}
+        size="xs"
+        tone={hasMedia ? "overlay" : "default"}
+        onError={onError}
+      />
     </div>
   );
 }
@@ -666,6 +678,12 @@ function DaySheetActions({
           onError={onError}
         />
       ) : null}
+      <OutfitRatingButtons
+        garmentIds={look.garmentIds}
+        size="md"
+        className="items-center"
+        onError={onError}
+      />
     </div>
   );
 }
