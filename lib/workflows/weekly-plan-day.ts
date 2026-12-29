@@ -25,6 +25,12 @@ import {
   lookStackError,
 } from "@/lib/outfits/look-composition";
 import {
+  buildRatingSteer,
+  isDislikedSet,
+  ratingPromptBlock,
+  type RatedSet,
+} from "@/lib/outfits/rating-steer";
+import {
   isRepeatOf,
   repeatGuardForDay,
   type RecentWear,
@@ -46,9 +52,17 @@ const DAY_RETRY_PUBLIC = "Try again in a moment.";
 
 /** Plans per day when the model keeps picking an Outfit worn recently. */
 const MAX_REPEAT_ATTEMPTS = 2;
+/** Plans per day when it keeps picking an outfit the Wearer disliked. */
+const MAX_DISLIKE_ATTEMPTS = 3;
 
 const REPEAT_HINT =
   "\n\nIMPORTANT: Your last outfit was one of the recently worn outfits. Pick a different combination: change at least one piece.";
+
+const DISLIKE_HINT =
+  "\n\nIMPORTANT: Your last outfit was one the Wearer disliked. Pick a different combination: change at least one piece.";
+
+const DISLIKED_PUBLIC =
+  "Every look matched an outfit you disliked. Regenerate this day to try again.";
 
 /** Confirmed wears and the Wearer's repeat window, for the repeat guard. */
 export type RepeatWindowInput = {
@@ -89,7 +103,7 @@ export function garmentNamesForIds(
 export function dayFailureMessage(weekday: string, error: unknown): string {
   const why = isOutfitPlanError(error)
     ? error.publicMessage
-    : error instanceof DayStackError
+    : error instanceof DayStackError || error instanceof DislikedLookError
       ? error.message
       : DAY_RETRY_PUBLIC;
   return `Couldn't plan ${weekday}. ${why}`;
@@ -100,6 +114,14 @@ class DayStackError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "DayStackError";
+  }
+}
+
+/** The model kept returning an outfit the Wearer disliked. */
+class DislikedLookError extends Error {
+  constructor() {
+    super(DISLIKED_PUBLIC);
+    this.name = "DislikedLookError";
   }
 }
 
@@ -114,6 +136,11 @@ class DayStackError extends Error {
  * once. A closet too small to avoid them all releases the oldest wears first
  * (see `repeatGuardForDay`), and a model that repeats twice keeps its look
  * rather than leave the day empty.
+ *
+ * Ratings: the Wearer's liked outfits (pieces and pairings) are named so the
+ * model leans toward them, and disliked ones so it avoids them. A plan that
+ * is exactly a disliked set is asked for again, and is never kept: after
+ * {@link MAX_DISLIKE_ATTEMPTS} the day fails instead.
  */
 export async function planWeeklyDay(
   style: WeeklyStyleInput,
@@ -123,6 +150,7 @@ export async function planWeeklyDay(
   lockedTopIds: ReadonlySet<string>,
   alreadyPlanned: AlreadyPlannedLook[],
   repeat?: RepeatWindowInput,
+  ratings: readonly RatedSet[] = [],
 ): Promise<PlanWeeklyDayResult> {
   const available = weatherSafeGarments(
     availableGarments(garments, lockedTopIds),
@@ -142,11 +170,18 @@ export async function planWeeklyDay(
   const avoidOutfits = avoid.map((w) =>
     garmentNamesForIds(w.garmentIds, garmentsById),
   );
+  const steer = buildRatingSteer(ratings, available);
+  const ratingGuidance =
+    ratingPromptBlock(
+      steer,
+      (id) => garmentsById.get(id)?.name?.trim() || "Untitled",
+    ) || undefined;
 
   try {
     let plan: LookbookPlan | undefined;
     let narrative = style.narrative;
-    for (let attempt = 1; attempt <= MAX_REPEAT_ATTEMPTS; attempt++) {
+    let disliked = false;
+    for (let attempt = 1; attempt <= MAX_DISLIKE_ATTEMPTS; attempt++) {
       plan = await runStep1PlanWithRetry({
         apiKey: style.apiKey,
         lookCount: 1,
@@ -163,11 +198,18 @@ export async function planWeeklyDay(
           : undefined,
         alreadyPlanned: alreadyPlanned.slice(),
         avoidOutfits: avoidOutfits.length > 0 ? avoidOutfits : undefined,
+        ratingGuidance,
       });
       const ids = plan.looks[0]?.garmentIds ?? [];
-      if (!isRepeatOf(ids, avoid)) break;
+      disliked = isDislikedSet(ids, steer);
+      if (disliked) {
+        narrative = style.narrative + DISLIKE_HINT;
+        continue;
+      }
+      if (!isRepeatOf(ids, avoid) || attempt >= MAX_REPEAT_ATTEMPTS) break;
       narrative = style.narrative + REPEAT_HINT;
     }
+    if (disliked) throw new DislikedLookError();
     const look = plan?.looks[0];
     if (!plan || !look) throw new Error(`Day ${day.weekday} returned no look.`);
     const garmentIds = look.garmentIds ?? [];

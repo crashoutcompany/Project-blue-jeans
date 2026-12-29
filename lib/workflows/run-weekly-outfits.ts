@@ -15,6 +15,7 @@ import type { FailedPlanDay } from "@/lib/outfits/weekly-plan-failures";
 import { categoryByIdFromCatalog } from "@/lib/outfits/look-composition";
 import { getWearerLocation } from "@/lib/wearer/preferences";
 import { loadRepeatWindow } from "@/lib/workflows/repeat-window";
+import { loadOutfitRatingsForPlanning } from "@/lib/outfits/outfit-ratings";
 import { logServerError } from "@/lib/server/safe-client-error";
 import {
   addDaysIso,
@@ -233,11 +234,12 @@ async function planClaimedWeek(
     }
   }
 
-  const [storedLocation, repeat] = await Promise.all([
+  const [storedLocation, repeat, ratings] = await Promise.all([
     input.location?.trim()
       ? Promise.resolve(input.location)
       : getWearerLocation(input.userId),
     loadRepeatWindow(input.userId, todayIso),
+    loadOutfitRatingsForPlanning(input.userId),
   ]);
   const style: WeeklyStyleInput = {
     apiKey: gemini.apiKey,
@@ -259,6 +261,7 @@ async function planClaimedWeek(
       lockedTopIds,
       alreadyPlanned,
       repeat,
+      ratings,
     );
     if (result.status === "closet-exhausted") {
       if (looksForDb.length === 0 && failedDays.length === 0) {

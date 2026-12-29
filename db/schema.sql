@@ -414,6 +414,33 @@ BEGIN
   END IF;
 END $$;
 
+-- Thumbs up / down on a whole outfit. One row per Wearer and garment set, so
+-- a Fit, a Generator option, and a committed Outfit with the same pieces share
+-- one rating. garment_set_key is lib/outfits/garment-set-key.ts (sorted,
+-- lowercased, comma-joined ids); garment_ids keeps the same ids for steering
+-- and the Settings list. A row whose piece was later deleted can never match
+-- a look again and is shown as such in Settings.
+CREATE TABLE IF NOT EXISTS outfit_ratings (
+  user_id text NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE,
+  garment_set_key text NOT NULL
+    CONSTRAINT outfit_ratings_garment_set_key_check
+    CHECK (garment_set_key <> ''),
+  garment_ids uuid[] NOT NULL
+    CONSTRAINT outfit_ratings_garment_ids_check
+    CHECK (cardinality(garment_ids) > 0),
+  rating text NOT NULL
+    CONSTRAINT outfit_ratings_rating_check
+    CHECK (rating IN ('like', 'dislike')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, garment_set_key)
+);
+
+CREATE INDEX IF NOT EXISTS outfit_ratings_user_updated_idx
+  ON outfit_ratings (user_id, updated_at DESC);
+
+COMMENT ON TABLE outfit_ratings IS 'Per-Wearer like/dislike of a whole outfit, keyed by garment set. Dislikes are never generated again; likes steer the Generator and Plan my week.';
+
 -- Weekly AI plan: step 1 (structured looks) + a hero image per day.
 CREATE TABLE IF NOT EXISTS weekly_outfit_plans (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

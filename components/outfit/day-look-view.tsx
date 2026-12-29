@@ -20,6 +20,7 @@ import { formatProductDateLong } from "@/lib/time/product-timezone";
 import { cn } from "@/lib/utils";
 import { GeneratorSheet } from "@/components/outfit/generator-sheet";
 import { LastWeekReview } from "@/components/outfit/last-week-review";
+import { OutfitRatingButtons } from "@/components/outfit/outfit-rating-buttons";
 import { TodaySummaryCard } from "@/components/outfit/today-summary-card";
 import { TrySomethingNew } from "@/components/outfit/try-something-new";
 import { ProviderSetupBanner } from "@/components/settings/provider-setup-banner";
@@ -261,6 +262,12 @@ export function DayLookView({
                 {error}
               </p>
             ) : null}
+
+            <OutfitRatingButtons
+              garmentIds={look.garments.map((g) => g.id)}
+              size="md"
+              onError={setError}
+            />
 
             {canEdit ? (
               <div className="flex flex-wrap items-center gap-2">

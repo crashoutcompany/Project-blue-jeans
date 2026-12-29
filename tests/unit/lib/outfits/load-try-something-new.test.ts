@@ -7,6 +7,9 @@ vi.mock("@/lib/garments/wear-counts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/garments/wear-counts")>()),
   loadGarmentWearCounts: vi.fn(),
 }));
+vi.mock("@/lib/outfits/outfit-ratings", () => ({
+  loadOutfitRatingsForPlanning: vi.fn(),
+}));
 vi.mock("@/lib/outfits/recent-wears", () => ({
   loadConfirmedWearsSince: vi.fn(),
 }));
@@ -14,6 +17,7 @@ vi.mock("@/lib/outfits/recent-wears", () => ({
 import { getClosetGarmentsCached } from "@/lib/garments/get-closet-garments-cached";
 import { loadGarmentWearCounts } from "@/lib/garments/wear-counts";
 import { loadTrySomethingNew } from "@/lib/outfits/load-try-something-new";
+import { loadOutfitRatingsForPlanning } from "@/lib/outfits/outfit-ratings";
 import { loadConfirmedWearsSince } from "@/lib/outfits/recent-wears";
 
 const closet = vi.mocked(getClosetGarmentsCached);
@@ -30,6 +34,26 @@ describe("loadTrySomethingNew", () => {
     ]);
     vi.mocked(loadGarmentWearCounts).mockResolvedValue({ t3: 5 });
     vi.mocked(loadConfirmedWearsSince).mockResolvedValue([]);
+    vi.mocked(loadOutfitRatingsForPlanning).mockResolvedValue([]);
+  });
+
+  it("never offers a set the Wearer disliked", async () => {
+    const before = await loadTrySomethingNew("u1");
+    const first = before![0]!.garments.map((g) => g.id);
+    vi.mocked(loadOutfitRatingsForPlanning).mockResolvedValue([
+      {
+        key: [...first].sort().join(","),
+        garmentIds: first,
+        rating: "dislike",
+        updatedAt: "2026-12-01T00:00:00.000Z",
+      },
+    ]);
+
+    const after = await loadTrySomethingNew("u1");
+    const keys = (after ?? []).map((c) =>
+      c.garments.map((g) => g.id).sort().join(","),
+    );
+    expect(keys).not.toContain([...first].sort().join(","));
   });
 
   it("orders anchors by the Wearer's wear counts", async () => {

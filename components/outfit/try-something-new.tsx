@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { Ellipsis } from "lucide-react";
 
 import { setGarmentSuggestionFlag } from "@/app/actions/garments";
+import { OutfitRatingButtons } from "@/components/outfit/outfit-rating-buttons";
 import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -101,13 +102,19 @@ export function TrySomethingNew({ combos }: { combos: TryNewCombo[] }) {
                 data-testid="try-new-combo"
                 className="flex flex-col gap-2"
               >
-                <p className="text-sm text-foreground">
-                  {anchor.name}
-                  <span className="text-muted-foreground">
-                    {" · "}
-                    {formatWearCount(anchor.wearCount ?? 0)}
-                  </span>
-                </p>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm text-foreground">
+                    {anchor.name}
+                    <span className="text-muted-foreground">
+                      {" · "}
+                      {formatWearCount(anchor.wearCount ?? 0)}
+                    </span>
+                  </p>
+                  <OutfitRatingButtons
+                    garmentIds={combo.garments.map((g) => g.id)}
+                    onError={setError}
+                  />
+                </div>
                 <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3">
                   {combo.garments.map((g) => (
                     <li key={g.id} className="flex min-w-0 flex-col gap-1.5">

@@ -1,5 +1,6 @@
 import { formatClosetCatalog } from "@/lib/ai/lookbook/catalog";
 import { isOutfitPlanError } from "@/lib/ai/lookbook/plan-error";
+import type { LookbookPlan } from "@/lib/ai/lookbook/schemas";
 import { runStep1PlanWithRetry } from "@/lib/ai/lookbook/step1-retry";
 import { runHeroImageStep } from "@/lib/ai/lookbook/step2-image";
 import { resolveOutfitLocation } from "@/lib/ai/weather/constants";
@@ -29,6 +30,13 @@ import {
   validateIncludeAvoidPair,
   validateMustWearIncludes,
 } from "@/lib/outfits/look-composition";
+import { loadOutfitRatingsForPlanning } from "@/lib/outfits/outfit-ratings";
+import {
+  buildRatingSteer,
+  isDislikedSet,
+  rankByLikes,
+  ratingPromptBlock,
+} from "@/lib/outfits/rating-steer";
 import type { OutfitLook } from "@/lib/outfits/types";
 import { safeClientMessage } from "@/lib/server/safe-client-error";
 import {
@@ -41,6 +49,15 @@ import { getWearerPhoto } from "@/lib/wearer/profile";
 
 const DEFAULT_CLIMATE = "Temperate";
 const DEFAULT_CONTEXT = "Versatile day-to-night";
+
+/** Plans when every option the model returns is an outfit the Wearer disliked. */
+const MAX_DISLIKE_ATTEMPTS = 2;
+
+const DISLIKE_HINT =
+  "\n\nIMPORTANT: Your last options were all outfits the Wearer disliked. Pick different combinations: change at least one piece in each.";
+
+const ALL_DISLIKED_PUBLIC =
+  "Every option matched an outfit you disliked. Try again, or change your Include and Avoid picks.";
 
 export type GenerateLookbookInput = {
   userId: string;
@@ -61,7 +78,7 @@ export type GenerateLookbookResult =
   | { ok: false; message: string };
 
 function buildOutfitLooks(
-  plan: import("@/lib/ai/lookbook/schemas").LookbookPlan,
+  plan: LookbookPlan,
   baseId: string,
 ): OutfitLook[] {
   return plan.looks.map((look, index) => ({
@@ -106,7 +123,11 @@ export async function generateLookbook(
     : await getWearerLocation(input.userId);
   const location = resolveOutfitLocation(storedLocation);
 
-  let garments = await loadGarmentCatalog(input.userId);
+  const [catalog, ratings] = await Promise.all([
+    loadGarmentCatalog(input.userId),
+    loadOutfitRatingsForPlanning(input.userId),
+  ]);
+  let garments = catalog;
   if (garments.length === 0) {
     return {
       ok: false,
@@ -185,20 +206,46 @@ export async function generateLookbook(
     (id) => garments.find((g) => g.id === id)?.name?.trim() || id,
   );
 
+  const steer = buildRatingSteer(ratings, garments);
+  const ratingGuidance =
+    ratingPromptBlock(
+      steer,
+      (id) => garments.find((g) => g.id === id)?.name?.trim() || "Untitled",
+    ) || undefined;
+
   try {
-    const plan = await runStep1PlanWithRetry({
-      apiKey: gemini.apiKey,
-      lookCount,
-      climate,
-      context,
-      narrative,
-      catalogText,
-      validIds,
-      location,
-      weekly: input.weekly,
-      mustWearIds: included.length > 0 ? included : undefined,
-      mustWearNames: included.length > 0 ? mustWearNames : undefined,
-    });
+    // A disliked set is never offered: drop those options, and ask again
+    // only when none are left. Liked pieces and pairings lead the rest.
+    let plan: LookbookPlan | undefined;
+    let hint = "";
+    for (let attempt = 1; attempt <= MAX_DISLIKE_ATTEMPTS; attempt++) {
+      const raw = await runStep1PlanWithRetry({
+        apiKey: gemini.apiKey,
+        lookCount,
+        climate,
+        context,
+        narrative: narrative + hint,
+        catalogText,
+        validIds,
+        location,
+        weekly: input.weekly,
+        mustWearIds: included.length > 0 ? included : undefined,
+        mustWearNames: included.length > 0 ? mustWearNames : undefined,
+        ratingGuidance,
+      });
+      const kept = raw.looks.filter(
+        (look) => !isDislikedSet(look.garmentIds, steer),
+      );
+      if (kept.length > 0) {
+        plan = {
+          ...raw,
+          looks: rankByLikes(kept, (look) => look.garmentIds, steer),
+        };
+        break;
+      }
+      hint = DISLIKE_HINT;
+    }
+    if (!plan) return { ok: false, message: ALL_DISLIKED_PUBLIC };
 
     const liveCategoryById = categoryByIdFromCatalog(garments);
     for (const look of plan.looks) {

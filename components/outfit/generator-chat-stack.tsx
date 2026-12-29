@@ -24,6 +24,7 @@ import {
   wrapLookIndex,
 } from "@/lib/outfits/look-stack";
 import type { OutfitLook } from "@/lib/outfits/types";
+import { OutfitRatingButtons } from "@/components/outfit/outfit-rating-buttons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -493,41 +494,45 @@ function LookCardFace({
           </p>
         ) : null}
 
-        {showActions ? (
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button
-              type="button"
-              size="sm"
-              disabled={controlsDisabled}
-              onClick={onApprove}
-              className={cn(
-                "rounded-full bg-foreground px-5 text-background hover:bg-foreground/90",
-                approvedLookId === look.id &&
-                  "ring-2 ring-primary ring-offset-2 ring-offset-background",
-              )}
-            >
-              <Check data-icon="inline-start" />
-              {approvedLookId === look.id
-                ? "Saved"
-                : lookBusy
-                  ? "Saving…"
-                  : "Approve"}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={controlsDisabled}
-              className="rounded-full"
-              onClick={onRemix}
-            >
-              <ArrowLeftRight data-icon="inline-start" />
-              Remix
-            </Button>
-          </div>
-        ) : (
-          <div className="h-7" aria-hidden />
-        )}
+        <div className="flex min-h-7 flex-wrap items-center gap-2 pt-1">
+          {showActions ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                disabled={controlsDisabled}
+                onClick={onApprove}
+                className={cn(
+                  "rounded-full bg-foreground px-5 text-background hover:bg-foreground/90",
+                  approvedLookId === look.id &&
+                    "ring-2 ring-primary ring-offset-2 ring-offset-background",
+                )}
+              >
+                <Check data-icon="inline-start" />
+                {approvedLookId === look.id
+                  ? "Saved"
+                  : lookBusy
+                    ? "Saving…"
+                    : "Approve"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={controlsDisabled}
+                className="rounded-full"
+                onClick={onRemix}
+              >
+                <ArrowLeftRight data-icon="inline-start" />
+                Remix
+              </Button>
+            </>
+          ) : null}
+          <OutfitRatingButtons
+            garmentIds={look.garmentIds}
+            className={showActions ? "ml-auto" : undefined}
+          />
+        </div>
       </div>
     </div>
   );

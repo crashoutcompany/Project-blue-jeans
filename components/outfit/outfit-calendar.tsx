@@ -12,6 +12,7 @@ import type {
   CalendarSavedOutfit,
   CalendarWeeklyLook,
 } from "@/lib/outfits/calendar-data";
+import { OutfitRatingButtons } from "@/components/outfit/outfit-rating-buttons";
 import { WoreThisButton } from "@/components/outfit/wore-this-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -140,6 +141,8 @@ type DayLook = {
   primary: CalendarSavedOutfit | undefined;
   heroUrl: string | null;
   thumbs: CalendarLookThumb[];
+  /** The shown look's pieces, for its thumbs up / down. */
+  garmentIds: string[];
   hasMedia: boolean;
   label: string | null;
   canApprove: boolean;
@@ -164,6 +167,7 @@ function dayLook(
     primary,
     heroUrl,
     thumbs,
+    garmentIds: primary?.garmentIds ?? weekly?.garmentIds ?? [],
     hasMedia: Boolean(heroUrl) || thumbs.length > 0,
     label: primary?.name?.trim() || primary?.occasion || weekly?.title || null,
     canApprove: Boolean(weekly) && outfits.length === 0,
@@ -268,7 +272,8 @@ function CellDesktopFooter({
   onError: (message: string | null) => void;
 }) {
   const { weekly, primary, hasMedia, label, canApprove, canMarkWorn } = look;
-  if (!label && !canApprove && !canMarkWorn) return null;
+  const canRate = look.garmentIds.length > 0;
+  if (!label && !canApprove && !canMarkWorn && !canRate) return null;
   const approving = weekly !== null && pendingLookId === weekly.planLookId;
   return (
     <div
@@ -308,6 +313,14 @@ function CellDesktopFooter({
           worn={primary.worn}
           size="xs"
           className="h-6 w-full rounded-md text-[0.65rem] shadow-sm"
+          onError={onError}
+        />
+      ) : null}
+      {canRate ? (
+        <OutfitRatingButtons
+          garmentIds={look.garmentIds}
+          size="xs"
+          tone={hasMedia ? "overlay" : "default"}
           onError={onError}
         />
       ) : null}
@@ -666,6 +679,12 @@ function DaySheetActions({
           onError={onError}
         />
       ) : null}
+      <OutfitRatingButtons
+        garmentIds={look.garmentIds}
+        size="md"
+        className="items-center"
+        onError={onError}
+      />
     </div>
   );
 }

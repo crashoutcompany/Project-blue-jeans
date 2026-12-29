@@ -11,6 +11,7 @@ import {
   wearOutfitToday,
 } from "@/app/actions/outfits";
 import type { ClosetSavedOutfit } from "@/lib/outfits/closet-saved-outfits";
+import { OutfitRatingButtons } from "@/components/outfit/outfit-rating-buttons";
 import type { ClothingCardData } from "@/lib/garments/types";
 import { shouldBypassImageOptimizer } from "@/lib/media/display";
 import { formatProductWornOn } from "@/lib/time/product-timezone";
@@ -194,6 +195,11 @@ export function OutfitDetailSheet({
                       >
                         {outfit.name?.trim() ? "Rename" : "Add a name"}
                       </button>
+                      <OutfitRatingButtons
+                        garmentIds={outfit.garmentIds}
+                        className="pt-1"
+                        onError={setError}
+                      />
                     </>
                   )}
                 </SheetHeader>
