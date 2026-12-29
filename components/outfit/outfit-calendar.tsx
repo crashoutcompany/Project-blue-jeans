@@ -272,8 +272,7 @@ function CellDesktopFooter({
   onError: (message: string | null) => void;
 }) {
   const { weekly, primary, hasMedia, label, canApprove, canMarkWorn } = look;
-  const canRate = look.garmentIds.length > 0;
-  if (!label && !canApprove && !canMarkWorn && !canRate) return null;
+  if (!label && !canApprove && !canMarkWorn) return null;
   const approving = weekly !== null && pendingLookId === weekly.planLookId;
   return (
     <div
@@ -316,14 +315,14 @@ function CellDesktopFooter({
           onError={onError}
         />
       ) : null}
-      {canRate ? (
-        <OutfitRatingButtons
-          garmentIds={look.garmentIds}
-          size="xs"
-          tone={hasMedia ? "overlay" : "default"}
-          onError={onError}
-        />
-      ) : null}
+      {/* Renders nothing for a look with no pieces. Every look has a label,
+          so the early return above never hides a rateable one. */}
+      <OutfitRatingButtons
+        garmentIds={look.garmentIds}
+        size="xs"
+        tone={hasMedia ? "overlay" : "default"}
+        onError={onError}
+      />
     </div>
   );
 }

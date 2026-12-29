@@ -30,6 +30,48 @@ const TONES = {
   },
 } as const;
 
+function RatingThumb({
+  rating,
+  active,
+  size,
+  tone,
+  onTap,
+}: {
+  rating: OutfitRating;
+  active: boolean;
+  size: keyof typeof SIZES;
+  tone: keyof typeof TONES;
+  onTap: (rating: OutfitRating) => void;
+}) {
+  const Icon = rating === "like" ? ThumbsUp : ThumbsDown;
+  const label = rating === "like" ? "Like this outfit" : "Dislike this outfit";
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      aria-label={label}
+      title={active ? `${label} (tap again to clear)` : label}
+      data-rating={rating}
+      onClick={(e) => {
+        e.stopPropagation();
+        onTap(rating);
+      }}
+      className={cn(
+        "grid shrink-0 place-items-center outline-none transition-[transform,background-color,color] duration-160 ease-[cubic-bezier(0.23,1,0.32,1)]",
+        "focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.94] motion-reduce:transform-none",
+        SIZES[size].button,
+        active ? TONES[tone][rating] : TONES[tone].idle,
+      )}
+    >
+      <Icon
+        className={SIZES[size].icon}
+        aria-hidden
+        fill={active ? "currentColor" : "none"}
+      />
+    </button>
+  );
+}
+
 /**
  * Thumbs up / down for a whole outfit. The rating belongs to the garment set,
  * so every look with the same pieces shows the same state. Tapping the other
@@ -55,46 +97,13 @@ export function OutfitRatingButtons({
   const key = ratingKeyForGarments(garmentIds);
   if (!store || !key) return null;
   const current = store.ratingFor(key);
-  const sizes = SIZES[size];
-  const tones = TONES[tone];
   const report = onError ?? setLocalError;
 
-  function tap(tapped: OutfitRating) {
+  const tap = (tapped: OutfitRating) => {
     report(null);
-    void store!.tap(key.split(","), tapped).then((res) => {
+    void store.tap(key.split(","), tapped).then((res) => {
       if (!res.ok) report(res.message);
     });
-  }
-
-  const button = (rating: OutfitRating) => {
-    const active = current === rating;
-    const Icon = rating === "like" ? ThumbsUp : ThumbsDown;
-    const label = rating === "like" ? "Like this outfit" : "Dislike this outfit";
-    return (
-      <button
-        type="button"
-        aria-pressed={active}
-        aria-label={label}
-        title={active ? `${label} (tap again to clear)` : label}
-        data-rating={rating}
-        onClick={(e) => {
-          e.stopPropagation();
-          tap(rating);
-        }}
-        className={cn(
-          "grid shrink-0 place-items-center outline-none transition-[transform,background-color,color] duration-160 ease-[cubic-bezier(0.23,1,0.32,1)]",
-          "focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.94] motion-reduce:transform-none",
-          sizes.button,
-          active ? tones[rating] : tones.idle,
-        )}
-      >
-        <Icon
-          className={sizes.icon}
-          aria-hidden
-          fill={active ? "currentColor" : "none"}
-        />
-      </button>
-    );
   };
 
   return (
@@ -106,8 +115,20 @@ export function OutfitRatingButtons({
         data-testid="outfit-rating"
         data-rating-state={current ?? "none"}
       >
-        {button("like")}
-        {button("dislike")}
+        <RatingThumb
+          rating="like"
+          active={current === "like"}
+          size={size}
+          tone={tone}
+          onTap={tap}
+        />
+        <RatingThumb
+          rating="dislike"
+          active={current === "dislike"}
+          size={size}
+          tone={tone}
+          onTap={tap}
+        />
       </div>
       {!onError && localError ? (
         <p className="text-xs text-destructive" role="alert">
