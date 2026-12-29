@@ -152,12 +152,21 @@ export function OutfitRatingsProvider({
   const [store] = useState(createOutfitRatingsStore);
 
   useEffect(() => {
-    void store.load();
+    // First load waits for the document to finish streaming, so nothing
+    // changes while the page's late Suspense content is still arriving.
+    function onLoad() {
+      void store.load();
+    }
+    if (document.readyState === "complete") onLoad();
+    else window.addEventListener("load", onLoad, { once: true });
     function onVisible() {
       if (document.visibilityState === "visible") void store.load();
     }
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("load", onLoad);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [store]);
 
   return (
