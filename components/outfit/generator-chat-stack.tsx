@@ -526,12 +526,15 @@ function LookCardFace({
                 <ArrowLeftRight data-icon="inline-start" />
                 Remix
               </Button>
+              {/* Front card only: cards behind it are aria-hidden, and a
+                  focusable control there would be invisible to keyboard and
+                  screen reader users. */}
+              <OutfitRatingButtons
+                garmentIds={look.garmentIds}
+                className="ml-auto"
+              />
             </>
           ) : null}
-          <OutfitRatingButtons
-            garmentIds={look.garmentIds}
-            className={showActions ? "ml-auto" : undefined}
-          />
         </div>
       </div>
     </div>

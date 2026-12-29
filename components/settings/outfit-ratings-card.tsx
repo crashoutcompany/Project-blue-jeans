@@ -95,6 +95,8 @@ export function OutfitRatingsCard({
     initial === null ? "Could not load your ratings. Refresh to try again." : null,
   );
   const [pending, startTransition] = useTransition();
+  // "Clear all ratings" asks once before wiping every rating.
+  const [confirmingClearAll, setConfirmingClearAll] = useState(false);
 
   function clearOne(key: string) {
     setError(null);
@@ -118,6 +120,7 @@ export function OutfitRatingsCard({
         return;
       }
       setEntries([]);
+      setConfirmingClearAll(false);
       store?.forget("all");
     });
   }
@@ -157,16 +160,53 @@ export function OutfitRatingsCard({
               />
             ))}
           </ul>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-fit"
-            disabled={pending}
-            onClick={clearAll}
-          >
-            {pending ? "Clearing…" : "Clear all ratings"}
-          </Button>
+          {confirmingClearAll ? (
+            <div
+              role="group"
+              aria-labelledby="clear-all-ratings-confirm"
+              className="flex flex-col gap-2 rounded-xl border border-border p-3"
+            >
+              <p id="clear-all-ratings-confirm" className="text-sm text-foreground">
+                Clear all {entries.length} rating
+                {entries.length === 1 ? "" : "s"}? The Generator and Plan my
+                week will stop using them. This can&apos;t be undone.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={pending}
+                  onClick={clearAll}
+                >
+                  {pending ? "Clearing…" : "Yes, clear all"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => setConfirmingClearAll(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-fit"
+              disabled={pending}
+              onClick={() => {
+                setError(null);
+                setConfirmingClearAll(true);
+              }}
+            >
+              Clear all ratings
+            </Button>
+          )}
         </>
       )}
     </div>
