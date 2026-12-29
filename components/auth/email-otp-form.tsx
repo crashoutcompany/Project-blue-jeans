@@ -1,15 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth/client";
+import { navigateAfterSignIn } from "@/lib/auth/navigate-after-sign-in";
 
 export function EmailOtpForm({ callbackURL }: { callbackURL?: string }) {
-  const router = useRouter();
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -63,8 +62,7 @@ export function EmailOtpForm({ callbackURL }: { callbackURL?: string }) {
         return;
       }
       signedIn = true;
-      router.replace(callbackURL ?? "/");
-      router.refresh();
+      navigateAfterSignIn(callbackURL ?? "/");
     } catch {
       setErrorMessage("Unable to sign in. Check the code and try again.");
     } finally {

@@ -4,11 +4,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const hoisted = vi.hoisted(() => ({
   sendVerificationOtp: vi.fn(),
   signInEmailOtp: vi.fn(),
-  replace: vi.fn(),
+  navigateAfterSignIn: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: hoisted.replace, refresh: vi.fn() }),
+vi.mock("@/lib/auth/navigate-after-sign-in", () => ({
+  navigateAfterSignIn: hoisted.navigateAfterSignIn,
 }));
 
 vi.mock("@/lib/auth/client", () => ({
@@ -53,7 +53,11 @@ describe("SignInButtons email OTP", () => {
     fireEvent.change(codeInput, { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify" }));
 
-    await waitFor(() => expect(hoisted.replace).toHaveBeenCalledWith("/closet"));
+    // A full document load, not a soft router.replace: the soft path could
+    // reuse the signed-out payload for the target until a reload (#107).
+    await waitFor(() =>
+      expect(hoisted.navigateAfterSignIn).toHaveBeenCalledWith("/closet"),
+    );
     expect(hoisted.signInEmailOtp).toHaveBeenCalledWith({
       email: "bot@example.com",
       otp: "123456",

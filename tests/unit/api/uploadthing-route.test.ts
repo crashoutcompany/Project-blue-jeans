@@ -19,7 +19,7 @@ vi.mock("@/app/api/uploadthing/core", () => ({
 import { assertAdmittedSession } from "@/lib/auth/admitted";
 import { resolveUploadThingToken } from "@/lib/credentials/resolve";
 import { createRouteHandler } from "uploadthing/next";
-import { POST } from "@/app/api/uploadthing/route";
+import { GET, POST } from "@/app/api/uploadthing/route";
 
 const admitted = vi.mocked(assertAdmittedSession);
 const resolveToken = vi.mocked(resolveUploadThingToken);
@@ -114,5 +114,39 @@ describe("POST /api/uploadthing", () => {
     );
     expect(res.status).toBe(401);
     expect(createHandler).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/uploadthing", () => {
+  beforeEach(() => {
+    admitted.mockReset();
+    resolveToken.mockReset();
+    createHandler.mockReset();
+  });
+
+  it("serves the route config without a connected UploadThing token", async () => {
+    // Every uploader fetches this on mount; with no token resolved it used to
+    // 409 once per uploader (#107).
+    admitted.mockResolvedValue({ ok: true, userId: "u1" } as never);
+    const res = await GET(
+      new Request("http://localhost/api/uploadthing") as never,
+    );
+    expect(res.status).toBe(200);
+    expect(Array.isArray(await res.json())).toBe(true);
+    expect(resolveToken).not.toHaveBeenCalled();
+    expect(createHandler).not.toHaveBeenCalled();
+  });
+
+  it("still requires admission", async () => {
+    admitted.mockResolvedValue({
+      ok: false,
+      status: 401,
+      message: "Sign in to continue.",
+    });
+    const res = await GET(
+      new Request("http://localhost/api/uploadthing") as never,
+    );
+    expect(res.status).toBe(401);
+    expect(resolveToken).not.toHaveBeenCalled();
   });
 });

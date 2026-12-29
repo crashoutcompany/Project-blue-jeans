@@ -65,6 +65,16 @@ function buildMonthCells(year: number, month: number) {
   return cells;
 }
 
+/**
+ * Five blank weeks for the prerendered shell. The shell is built once, so it
+ * has no idea which month is current: drawing a real month there showed a
+ * wrong month (January 2026) as if it were the calendar.
+ */
+const PLACEHOLDER_CELLS: { type: "empty" }[] = Array.from(
+  { length: 35 },
+  () => ({ type: "empty" }),
+);
+
 function isoDay(year: number, month: number, day: number) {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
@@ -401,7 +411,11 @@ export function OutfitCalendar({
    * placeholder, which has no "today".
    */
   todayIso: string | null;
-  /** Prerendered shell with no real data yet; skip the empty state. */
+  /**
+   * Prerendered shell with no real data yet: shows a month-less skeleton (no
+   * title, day numbers or month links) and skips the empty state. `year` and
+   * `month` are ignored.
+   */
   isPlaceholder?: boolean;
 }) {
   const router = useRouter();
@@ -428,7 +442,10 @@ export function OutfitCalendar({
     return m;
   }, [weeklyDrafts]);
 
-  const cells = useMemo(() => buildMonthCells(year, month), [year, month]);
+  const cells = useMemo(
+    () => (isPlaceholder ? PLACEHOLDER_CELLS : buildMonthCells(year, month)),
+    [isPlaceholder, year, month],
+  );
   const isMonthEmpty =
     !isPlaceholder && saved.length === 0 && weeklyDrafts.length === 0;
 
@@ -463,7 +480,10 @@ export function OutfitCalendar({
   );
 
   return (
-    <div className="mx-auto flex min-h-[min(720px,78svh)] w-full max-w-[88rem] flex-col gap-5">
+    <div
+      className="mx-auto flex min-h-[min(720px,78svh)] w-full max-w-[88rem] flex-col gap-5"
+      aria-busy={isPlaceholder || undefined}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-3xl tracking-tight text-foreground md:text-4xl">
@@ -475,31 +495,45 @@ export function OutfitCalendar({
             <span className="sm:hidden"> Tap a day to open its look.</span>
           </p>
         </div>
-        <div className="flex items-center gap-1 rounded-2xl border border-border/70 bg-muted/30 p-1">
-          <Link
-            href={monthHref(prev.year, prev.month)}
-            aria-label="Previous month"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "icon" }),
-              "rounded-xl",
-            )}
+        {isPlaceholder ? (
+          <div
+            data-testid="calendar-month-placeholder"
+            className="flex items-center gap-1 rounded-2xl border border-border/70 bg-muted/30 p-1"
           >
-            <ChevronLeft className="size-5" />
-          </Link>
-          <span className="min-w-[10rem] px-3 text-center font-medium text-foreground">
-            {title}
-          </span>
-          <Link
-            href={monthHref(next.year, next.month)}
-            aria-label="Next month"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "icon" }),
-              "rounded-xl",
-            )}
-          >
-            <ChevronRight className="size-5" />
-          </Link>
-        </div>
+            <span className="size-9" aria-hidden />
+            <span className="flex min-w-[10rem] justify-center px-3">
+              <span className="h-4 w-28 animate-pulse rounded bg-muted" aria-hidden />
+              <span className="sr-only">Loading month</span>
+            </span>
+            <span className="size-9" aria-hidden />
+          </div>
+        ) : (
+          <div className="flex items-center gap-1 rounded-2xl border border-border/70 bg-muted/30 p-1">
+            <Link
+              href={monthHref(prev.year, prev.month)}
+              aria-label="Previous month"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "icon" }),
+                "rounded-xl",
+              )}
+            >
+              <ChevronLeft className="size-5" />
+            </Link>
+            <span className="min-w-[10rem] px-3 text-center font-medium text-foreground">
+              {title}
+            </span>
+            <Link
+              href={monthHref(next.year, next.month)}
+              aria-label="Next month"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "icon" }),
+                "rounded-xl",
+              )}
+            >
+              <ChevronRight className="size-5" />
+            </Link>
+          </div>
+        )}
       </div>
 
       {actionError ? (

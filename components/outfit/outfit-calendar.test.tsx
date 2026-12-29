@@ -264,6 +264,28 @@ describe("OutfitCalendar", () => {
       ).not.toBeInTheDocument();
     });
 
+    it("draws no month on the prerendered placeholder shell", () => {
+      // The shell cannot know the current month; it used to show January
+      // 2026 as if it were the real calendar (#107).
+      render(
+        <OutfitCalendar
+          year={2026}
+          month={1}
+          saved={[]}
+          weeklyDrafts={[]}
+          todayIso={null}
+          isPlaceholder
+        />,
+      );
+      expect(screen.queryByText(/January|2026/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /month/i })).toBeNull();
+      expect(screen.getByTestId("calendar-month-placeholder")).toHaveTextContent(
+        "Loading month",
+      );
+      const grid = screen.getByTestId("calendar-grid");
+      expect(grid).not.toHaveTextContent(/\d/);
+    });
+
     it("is skipped on the prerendered placeholder shell", () => {
       render(
         <OutfitCalendar
