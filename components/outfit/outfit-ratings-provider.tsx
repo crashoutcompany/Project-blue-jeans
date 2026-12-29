@@ -10,7 +10,6 @@ import {
   useState,
 } from "react";
 
-import { listMyOutfitRatings, rateOutfit } from "@/app/actions/ratings";
 import {
   nextOutfitRating,
   ratingKeyForGarments,
@@ -18,6 +17,43 @@ import {
 } from "@/lib/outfits/outfit-rating";
 
 type RateResult = { ok: true } | { ok: false; message: string };
+
+type ListResponse =
+  | { ok: true; ratings: { key: string; rating: OutfitRating }[] }
+  | { ok: false; message: string };
+
+const ENDPOINT = "/api/outfit-ratings";
+
+/** Plain fetches, not Server Actions: see app/api/outfit-ratings/route.ts. */
+async function fetchRatings(): Promise<ListResponse | null> {
+  try {
+    const res = await fetch(ENDPOINT, {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    return (await res.json()) as ListResponse;
+  } catch {
+    return null;
+  }
+}
+
+async function putRating(
+  garmentIds: string[],
+  rating: OutfitRating | null,
+): Promise<RateResult | null> {
+  try {
+    const res = await fetch(ENDPOINT, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ garmentIds, rating }),
+    });
+    const json = (await res.json()) as RateResult;
+    return res.ok && json.ok ? { ok: true } : json;
+  } catch {
+    return null;
+  }
+}
 
 type OutfitRatingsStore = {
   ratingFor: (key: string) => OutfitRating | null;
@@ -48,7 +84,7 @@ export function OutfitRatingsProvider({
 
   const load = useCallback(async () => {
     touchedRef.current = new Set();
-    const res = await listMyOutfitRatings().catch(() => null);
+    const res = await fetchRatings();
     if (!res?.ok) return;
     const touched = touchedRef.current;
     setRatings((current) => {
@@ -83,13 +119,14 @@ export function OutfitRatingsProvider({
         else map.delete(key);
         return map;
       });
-      const res = await rateOutfit(key.split(","), next).catch(() => null);
+      const res = await putRating(key.split(","), next);
       if (res?.ok) return { ok: true as const };
       // Put back whatever the server holds.
       void load();
       return {
         ok: false as const,
-        message: res?.message ?? "Could not save your rating. Try again.",
+        message:
+          res && !res.ok ? res.message : "Could not save your rating. Try again.",
       };
     },
     [load, ratings],

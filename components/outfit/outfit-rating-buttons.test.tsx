@@ -5,10 +5,20 @@ import userEvent from "@testing-library/user-event";
 const listMyOutfitRatings = vi.fn();
 const rateOutfit = vi.fn();
 
-vi.mock("@/app/actions/ratings", () => ({
-  listMyOutfitRatings: (...args: unknown[]) => listMyOutfitRatings(...args),
-  rateOutfit: (...args: unknown[]) => rateOutfit(...args),
-}));
+/** The provider's GET / PUT to /api/outfit-ratings, routed to the mocks. */
+const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+  const body =
+    init?.method === "PUT"
+      ? await (async () => {
+          const { garmentIds, rating } = JSON.parse(String(init.body));
+          return rateOutfit(garmentIds, rating);
+        })()
+      : await listMyOutfitRatings();
+  return {
+    ok: Boolean(body?.ok),
+    json: async () => body,
+  } as Response;
+});
 
 import { OutfitRatingButtons } from "@/components/outfit/outfit-rating-buttons";
 import { OutfitRatingsProvider } from "@/components/outfit/outfit-ratings-provider";
@@ -47,6 +57,7 @@ function thumb(testId: string, name: RegExp) {
 
 describe("OutfitRatingButtons", () => {
   beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
     listMyOutfitRatings.mockReset();
     rateOutfit.mockReset();
     listMyOutfitRatings.mockResolvedValue({ ok: true, ratings: [] });
@@ -57,7 +68,10 @@ describe("OutfitRatingButtons", () => {
     }));
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it("shows the stored rating on every look with the same pieces", async () => {
     listMyOutfitRatings.mockResolvedValue({
