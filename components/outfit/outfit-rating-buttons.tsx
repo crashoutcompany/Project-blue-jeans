@@ -3,7 +3,10 @@
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 
-import { useOutfitRatings } from "@/components/outfit/outfit-ratings-provider";
+import {
+  useOutfitRating,
+  useOutfitRatings,
+} from "@/components/outfit/outfit-ratings-provider";
 import {
   ratingKeyForGarments,
   type OutfitRating,
@@ -95,8 +98,8 @@ export function OutfitRatingButtons({
   const store = useOutfitRatings();
   const [localError, setLocalError] = useState<string | null>(null);
   const key = ratingKeyForGarments(garmentIds);
+  const current = useOutfitRating(key);
   if (!store || !key) return null;
-  const current = store.ratingFor(key);
   const report = onError ?? setLocalError;
 
   const tap = (tapped: OutfitRating) => {

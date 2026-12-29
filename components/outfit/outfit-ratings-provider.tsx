@@ -2,12 +2,10 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
-  useMemo,
-  useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import {
@@ -57,12 +55,86 @@ async function putRating(
 }
 
 type OutfitRatingsStore = {
+  /** Subscribe to rating changes (for `useSyncExternalStore`). */
+  subscribe: (listener: () => void) => () => void;
   ratingFor: (key: string) => OutfitRating | null;
   /** Tap a thumb: switch to it, or clear it when it is already active. */
   tap: (garmentIds: readonly string[], tapped: OutfitRating) => Promise<RateResult>;
   /** Settings cleared ratings on the server; drop them here too. */
   forget: (keys: readonly string[] | "all") => void;
+  /** Fetch the server's ratings, keeping any tapped since the fetch began. */
+  load: () => Promise<void>;
 };
+
+/**
+ * Ratings live outside React state, so the context value never changes.
+ * The provider sits in the shell and hydrates first; a context update that
+ * lands before a page's streamed Suspense content hydrates makes React
+ * client-render that boundary again, and e2e saw a stale hidden copy of the
+ * page left behind. Buttons read the store with `useSyncExternalStore`,
+ * which hydrates from the empty server snapshot and then catches up.
+ */
+function createOutfitRatingsStore(): OutfitRatingsStore {
+  let ratings: ReadonlyMap<string, OutfitRating> = new Map();
+  // Keys tapped since the last load started; a load must not undo them.
+  let touched = new Set<string>();
+  const listeners = new Set<() => void>();
+
+  function set(next: ReadonlyMap<string, OutfitRating>) {
+    ratings = next;
+    for (const listener of listeners) listener();
+  }
+
+  async function load() {
+    touched = new Set();
+    const res = await fetchRatings();
+    if (!res?.ok) return;
+    const next = new Map(res.ratings.map((r) => [r.key, r.rating]));
+    for (const key of touched) {
+      const local = ratings.get(key);
+      if (local) next.set(key, local);
+      else next.delete(key);
+    }
+    set(next);
+  }
+
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    ratingFor: (key) => ratings.get(key) ?? null,
+    async tap(garmentIds, tapped) {
+      const key = ratingKeyForGarments(garmentIds);
+      if (!key) return { ok: false, message: "Nothing to rate." };
+      const next = nextOutfitRating(ratings.get(key) ?? null, tapped);
+      touched.add(key);
+      const map = new Map(ratings);
+      if (next) map.set(key, next);
+      else map.delete(key);
+      set(map);
+      const res = await putRating(key.split(","), next);
+      if (res?.ok) return { ok: true };
+      // Put back whatever the server holds.
+      void load();
+      return {
+        ok: false,
+        message:
+          res && !res.ok ? res.message : "Could not save your rating. Try again.",
+      };
+    },
+    forget(keys) {
+      if (keys === "all") {
+        set(new Map());
+        return;
+      }
+      const map = new Map(ratings);
+      for (const key of keys) map.delete(key);
+      set(map);
+    },
+    load,
+  };
+}
 
 const OutfitRatingsContext = createContext<OutfitRatingsStore | null>(null);
 
@@ -77,84 +149,36 @@ export function OutfitRatingsProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [ratings, setRatings] = useState<ReadonlyMap<string, OutfitRating>>(
-    () => new Map(),
-  );
-  // Keys tapped since the last load started; a load must not undo them.
-  const touchedRef = useRef<Set<string>>(new Set());
-
-  const load = useCallback(async () => {
-    touchedRef.current = new Set();
-    const res = await fetchRatings();
-    if (!res?.ok) return;
-    const touched = touchedRef.current;
-    setRatings((current) => {
-      const next = new Map(res.ratings.map((r) => [r.key, r.rating]));
-      for (const key of touched) {
-        const local = current.get(key);
-        if (local) next.set(key, local);
-        else next.delete(key);
-      }
-      return next;
-    });
-  }, []);
+  const [store] = useState(createOutfitRatingsStore);
 
   useEffect(() => {
-    void load();
+    void store.load();
     function onVisible() {
-      if (document.visibilityState === "visible") void load();
+      if (document.visibilityState === "visible") void store.load();
     }
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [load]);
-
-  const tap = useCallback(
-    async (garmentIds: readonly string[], tapped: OutfitRating) => {
-      const key = ratingKeyForGarments(garmentIds);
-      if (!key) return { ok: false as const, message: "Nothing to rate." };
-      const next = nextOutfitRating(ratings.get(key) ?? null, tapped);
-      touchedRef.current.add(key);
-      setRatings((current) => {
-        const map = new Map(current);
-        if (next) map.set(key, next);
-        else map.delete(key);
-        return map;
-      });
-      const res = await putRating(key.split(","), next);
-      if (res?.ok) return { ok: true as const };
-      // Put back whatever the server holds.
-      void load();
-      return {
-        ok: false as const,
-        message:
-          res && !res.ok ? res.message : "Could not save your rating. Try again.",
-      };
-    },
-    [load, ratings],
-  );
-
-  const forget = useCallback((keys: readonly string[] | "all") => {
-    setRatings((current) => {
-      if (keys === "all") return new Map();
-      const map = new Map(current);
-      for (const key of keys) map.delete(key);
-      return map;
-    });
-  }, []);
-
-  const store = useMemo<OutfitRatingsStore>(
-    () => ({
-      ratingFor: (key) => ratings.get(key) ?? null,
-      tap,
-      forget,
-    }),
-    [ratings, tap, forget],
-  );
+  }, [store]);
 
   return (
     <OutfitRatingsContext.Provider value={store}>
       {children}
     </OutfitRatingsContext.Provider>
+  );
+}
+
+const noopSubscribe = () => () => {};
+
+/**
+ * The rating stored for `key`. `null` while hydrating (the server knows no
+ * ratings), outside the provider, or when the outfit is unrated.
+ */
+export function useOutfitRating(key: string): OutfitRating | null {
+  const store = useContext(OutfitRatingsContext);
+  return useSyncExternalStore(
+    store?.subscribe ?? noopSubscribe,
+    () => (store && key ? store.ratingFor(key) : null),
+    () => null,
   );
 }
 
