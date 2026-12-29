@@ -69,6 +69,26 @@ test.describe("calendar hydration (admin)", () => {
         });
       }
 
+      test("opens on the product-timezone month by default", async ({
+        page,
+      }) => {
+        // The resolved content must replace the month-less fallback and open
+        // on the current month, never a placeholder month (#107).
+        const { y, m } = productToday();
+        const title = new Intl.DateTimeFormat("en-US", {
+          timeZone: "UTC",
+          month: "long",
+          year: "numeric",
+        }).format(new Date(Date.UTC(y!, m! - 1, 1, 12)));
+        await page.goto("/calendar");
+        const content = page.getByTestId("calendar-content");
+        await expect(content).toBeVisible({ timeout: 20_000 });
+        await expect(content.getByText(title, { exact: true })).toBeVisible();
+        await expect(page.getByTestId("calendar-month-placeholder")).toHaveCount(
+          0,
+        );
+      });
+
       test("highlights product-timezone today", async ({ page }) => {
         const { y, m, d } = productToday();
         await page.goto(`/calendar?year=${y}&month=${m}`);

@@ -45,8 +45,11 @@ function CalendarFrame({
 }
 
 function CalendarFallback() {
-  // Static placeholder month for the prerendered shell. No clock reads: the
-  // shell is built once and must not depend on the time it was built.
+  // Month-less skeleton for the prerendered shell. No clock reads: the shell
+  // is built once and must not depend on the time it was built, so it cannot
+  // know the current month and must not draw one (it used to show January
+  // 2026 until the real content streamed in). `isPlaceholder` makes
+  // OutfitCalendar ignore year/month.
   return (
     <CalendarFrame isPlaceholder>
       <OutfitCalendar
